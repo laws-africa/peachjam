@@ -5947,3 +5947,12 @@ msgstr ""
 #, python-format
 msgid "Your email update frequency has been updated to %(frequency)s."
 msgstr ""
+
+#: templates/peachjam/chat/_chat_permission_denied.html
+msgid "Unlock Ask AI"
+msgstr ""
+
+#: templates/peachjam/chat/_chat_permission_denied.html
+#, python-format
+msgid "Ask AI is available with %(lowest_product)s."
+msgstr ""

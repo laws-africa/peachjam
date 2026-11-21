@@ -1,5 +1,17 @@
 {% extends 'peachjam_subs/_subscription_required.html' %}
 {% load i18n %}
+{% block anonymous-user %}
+  <h5 class="card-title">{% trans "Unlock Ask AI" %}</h5>
+  <p>
+    {% blocktrans trimmed with lowest_product=lowest_product.name %}
+      Ask AI is available with {{ lowest_product }}.
+    {% endblocktrans %}
+  </p>
+  <a class="btn btn-primary" href="{{ login_url }}">{% trans "Start" %} {{ lowest_product.name }}</a>
+  <p class="mt-2 mb-0">
+    {% trans "Already have an account?" %} <a href="{{ login_url }}">{% trans "Log in" %}</a>.
+  </p>
+{% endblock %}
 {% block authenticated-user %}
   {% if limit_reached %}
     {% blocktrans trimmed with lowest_product=lowest_product.name login_url=login_url signup_url=signup_url %}
@@ -8,6 +20,12 @@
       or wait until next month.
     {% endblocktrans %}
   {% else %}
-    {{ block.super }}
+    <h5 class="card-title">{% trans "Unlock Ask AI" %}</h5>
+    <p>
+      {% blocktrans trimmed with lowest_product=lowest_product.name %}
+        Ask AI is available with {{ lowest_product }}.
+      {% endblocktrans %}
+    </p>
+    <a class="btn btn-primary" href="{{ upsell_url }}">{% trans "Upgrade to" %} {{ lowest_product.name }}</a>
   {% endif %}
 {% endblock %}

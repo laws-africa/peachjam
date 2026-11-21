@@ -9,6 +9,7 @@ from django.contrib.auth.mixins import LoginRequiredMixin, PermissionRequiredMix
 from django.db.models import F
 from django.http.response import HttpResponse, JsonResponse, StreamingHttpResponse
 from django.template.loader import render_to_string
+from django.utils.cache import add_never_cache_headers
 from django.views.generic import DetailView
 from langfuse import propagate_attributes
 from openai.types.responses.response_text_delta_event import ResponseTextDeltaEvent
@@ -19,30 +20,85 @@ from peachjam.langfuse import langfuse
 from peachjam.models import DocumentChatThread
 from peachjam.views.documents import DocumentDetailView
 from peachjam.views.mixins import AsyncDispatchMixin
-from peachjam_subs.mixins import SubscriptionRequiredMixin
-from peachjam_subs.models import Product, Subscription
+from peachjam_subs.models import Product, Subscription, subscription_settings
 
 log = logging.getLogger(__name__)
 
 
-class StartDocumentChatView(
-    LoginRequiredMixin, SubscriptionRequiredMixin, DocumentDetailView
-):
+class DocumentChatAccessMixin(LoginRequiredMixin, PermissionRequiredMixin):
+    """Require chat permission and a positive allowance, including for existing chats."""
+
+    permission_required = "peachjam.add_documentchatthread"
+    subscription_required_template = "peachjam/chat/_chat_permission_denied.html"
+
+    def has_permission(self):
+        if not super().has_permission():
+            return False
+        sub = Subscription.get_or_create_active_for_user(self.request.user)
+        return sub.product_offering.product.document_chat_limit > 0
+
+    def build_subscription_required_context(self, **extra_context):
+        # Permission alone can also be included in a product with no chat allowance.
+        lowest_product = (
+            subscription_settings()
+            .key_products.filter(
+                features__permissions__content_type__app_label="peachjam",
+                features__permissions__codename="add_documentchatthread",
+                document_chat_limit__gt=0,
+            )
+            .order_by("tier")
+            .first()
+        )
+        lowest_offering = (
+            lowest_product.get_best_available_offering_for_user(
+                self.request.user if self.request.user.is_authenticated else None
+            )
+            if lowest_product
+            else None
+        )
+        return {
+            "subscription_required": True,
+            "lowest_product": lowest_product,
+            "lowest_offering": lowest_offering,
+            "lowest_offering_is_free": bool(
+                lowest_offering and lowest_offering.pricing_plan.price == 0
+            ),
+            **extra_context,
+        }
+
+    def handle_no_permission(self):
+        return self.render_subscription_required(
+            self.build_subscription_required_context()
+        )
+
+    def render_subscription_required(self, context):
+        html = render_to_string(
+            self.subscription_required_template,
+            context,
+            request=self.request,
+        )
+        response = JsonResponse(
+            {"message_html": html, "limit_reached": context.get("limit_reached")},
+            status=403,
+        )
+        add_never_cache_headers(response)
+        return response
+
+
+class StartDocumentChatView(DocumentChatAccessMixin, DocumentDetailView):
     """Starts a new chat thread for a document, or returns an existing one.
 
     Enforces permissions and limits as follows, returning a 403 with HTML to display to the user explaining
     what they can do to gain access:
 
     1. add_documentchatthread permission: user must create an account or upgrade their subscription
-    2. monthly unique document chat limit: user must upgrade their subscription or wait until next month
+    2. positive chat allowance: user must upgrade to open or continue a chat
+    3. monthly unique document chat limit: user must upgrade their subscription or wait until next month
     """
 
     slug_field = "pk"
     slug_url_kwarg = "pk"
-    permission_required = "peachjam.add_documentchatthread"
     http_method_names = ["get", "post"]
-    subscription_required_status = 403
-    subscription_required_template = "peachjam/chat/_chat_permission_denied.html"
 
     def get(self, request, *args, **kwargs):
         document = self.get_object()
@@ -146,17 +202,6 @@ class StartDocumentChatView(
 
         return None
 
-    def render_subscription_required(self, context):
-        html = render_to_string(
-            self.get_subscription_required_template(),
-            context,
-            request=self.request,
-        )
-        return JsonResponse(
-            {"message_html": html, "limit_reached": context.get("limit_reached")},
-            status=403,
-        )
-
 
 class ChatThreadDetailMixin(LoginRequiredMixin, PermissionRequiredMixin, DetailView):
     model = DocumentChatThread
@@ -174,7 +219,9 @@ class ChatThreadDetailMixin(LoginRequiredMixin, PermissionRequiredMixin, DetailV
         return obj
 
 
-class DocumentChatView(AsyncDispatchMixin, ChatThreadDetailMixin):
+class DocumentChatView(
+    AsyncDispatchMixin, DocumentChatAccessMixin, ChatThreadDetailMixin
+):
     """Streams a response to a chat message."""
 
     http_method_names = ["get"]
