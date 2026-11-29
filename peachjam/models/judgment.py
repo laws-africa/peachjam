@@ -702,32 +702,28 @@ class Judgment(CoreDocument):
         if not self.flynote_topics_enabled() or not self.flynote:
             return []
 
-        return self.get_linked_flynotes([self.pk], self._state.db).get(self.pk, [])
+        return self.get_linked_flynotes([self.pk]).get(self.pk, [])
 
     @classmethod
     def prefetch_linked_flynotes(cls, documents):
         """Load the linked flynote trees for judgments rendered together."""
         if not cls.flynote_topics_enabled():
             return
-        by_database = defaultdict(list)
-        for document in documents:
-            if (
-                isinstance(document, cls)
-                and document.flynote
-                and "linked_flynotes" not in document.__dict__
-            ):
-                by_database[document._state.db].append(document)
-
-        for database, judgments in by_database.items():
-            linked = cls.get_linked_flynotes([j.pk for j in judgments], database)
-            for judgment in judgments:
-                judgment.linked_flynotes = linked.get(judgment.pk, [])
+        judgments = [
+            document
+            for document in documents
+            if isinstance(document, cls)
+            and document.flynote
+            and "linked_flynotes" not in document.__dict__
+        ]
+        linked = cls.get_linked_flynotes([judgment.pk for judgment in judgments])
+        for judgment in judgments:
+            judgment.linked_flynotes = linked.get(judgment.pk, [])
 
     @staticmethod
-    def get_linked_flynotes(judgment_ids, database):
+    def get_linked_flynotes(judgment_ids):
         links = list(
-            JudgmentFlynote.objects.using(database)
-            .filter(document_id__in=judgment_ids)
+            JudgmentFlynote.objects.filter(document_id__in=judgment_ids)
             .select_related("flynote")
             .order_by("flynote__path")
         )
@@ -742,9 +738,7 @@ class Judgment(CoreDocument):
             for link in links
         }
         ancestor_paths = {path for paths in paths_by_leaf.values() for path in paths}
-        ancestors = Flynote.objects.using(database).in_bulk(
-            ancestor_paths, field_name="path"
-        )
+        ancestors = Flynote.objects.in_bulk(ancestor_paths, field_name="path")
         linked = defaultdict(list)
         for link in links:
             leaf = link.flynote
