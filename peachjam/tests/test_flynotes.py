@@ -13,6 +13,7 @@ from django.core.management import call_command
 from django.db import connection
 from django.template.loader import render_to_string
 from django.test import RequestFactory, TestCase, override_settings
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from languages_plus.models import Language
 
@@ -2319,6 +2320,42 @@ class FlynoteListViewTest(TestCase):
 
     def setUp(self):
         self.updater = FlynoteUpdater()
+
+    @override_settings(
+        PEACHJAM={
+            **settings.PEACHJAM,
+            "SUMMARISE_USE_FLYNOTE_TREE": True,
+            "SHOW_FLYNOTE_TOPICS": True,
+        }
+    )
+    def test_document_table_loads_flynote_paths_in_two_queries(self):
+        root = Flynote.add_root(name="Employment law")
+        leaves = [root.add_child(name=name) for name in ("Dismissal", "Wages")]
+        judgment_ids = list(
+            Judgment.objects.order_by("pk").values_list("pk", flat=True)[:2]
+        )
+        documents = Judgment.objects.for_document_table().filter(pk__in=judgment_ids)
+        documents.update(flynote="Employment law")
+        JudgmentFlynote.objects.bulk_create(
+            JudgmentFlynote(document_id=pk, flynote=leaf)
+            for pk, leaf in zip(judgment_ids, leaves)
+        )
+
+        with CaptureQueriesContext(connection) as queries:
+            html = render_to_string(
+                "peachjam/_document_table.html", {"documents": documents}
+            )
+
+        flynote_queries = [
+            q
+            for q in queries
+            if 'FROM "peachjam_flynote"' in q["sql"]
+            or 'FROM "peachjam_judgmentflynote"' in q["sql"]
+        ]
+        self.assertEqual(len(flynote_queries), 2)
+        self.assertEqual(html.count("Employment law"), 2)
+        self.assertIn("Dismissal", html)
+        self.assertIn("Wages", html)
 
     def test_renders_topic_list_page(self):
         judgment = Judgment.objects.create(

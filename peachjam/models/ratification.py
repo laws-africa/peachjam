@@ -39,11 +39,11 @@ class Ratification(models.Model):
         return self.countries.filter(deposit_date__isnull=False).count()
 
     def countries_list(self):
-        """Same as .countries buts but the current site country (if any) at the top."""
-        this_country = pj_settings().default_document_jurisdiction
+        """Return countries with the current site's country first, when present."""
+        this_country = pj_settings().default_document_jurisdiction_id
         return sorted(
-            list(self.countries.all()),
-            key=lambda c: "" if c.country == this_country else c.country.name,
+            self.countries.select_related("country"),
+            key=lambda c: "" if c.country_id == this_country else c.country.name,
         )
 
     def __str__(self):

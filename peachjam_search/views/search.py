@@ -8,7 +8,7 @@ from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin, PermissionRequiredMixin
 from django.core.exceptions import ValidationError
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Q, prefetch_related_objects
 from django.http import HttpResponseRedirect, QueryDict
 from django.http.response import (
     Http404,
@@ -47,6 +47,7 @@ from rest_framework.viewsets import GenericViewSet
 
 from peachjam.models import (
     Author,
+    CauseList,
     CourtRegistry,
     Judge,
     Judgment,
@@ -213,6 +214,13 @@ class DocumentSearchView(TemplateView):
         SearchHit.attach_documents(hits)
         # only keep those with documents
         hits = [h for h in hits if h.document]
+        documents = [hit.document for hit in hits]
+        for model in (Judgment, CauseList):
+            prefetch_related_objects(
+                [document for document in documents if isinstance(document, model)],
+                "court",
+            )
+        Judgment.prefetch_linked_flynotes(documents)
         entity_hits = self.save_entity_results(trace, self.match_entities(engine))
         flynote_hits = self.match_flynotes(engine, hits)
         flynote_hits = self.save_flynote_results(trace, flynote_hits)

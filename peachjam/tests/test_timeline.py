@@ -680,6 +680,10 @@ class TimelineRelationshipTests(TestCase):
             slug="overturns",
         )
 
+    def test_update_follows_loads_saved_documents_in_one_query(self):
+        with self.assertNumQueries(1):
+            UserFollowing.update_follows_for_user(self.user)
+
     def test_update_new_relationship_follows_creates_timeline_events(self):
         amendment = Relationship.objects.create(
             subject_work=self.followed_work,

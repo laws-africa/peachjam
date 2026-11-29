@@ -115,6 +115,7 @@ variables like "hide_xxx" default to being "on".
           </tr>
         </thead>
       {% endif %}
+      {% prefetch_linked_flynotes documents as documents %}
       {% for document in documents %}
         {% include 'peachjam/_document_table_row.html' %}
         {% if document.children %}
