@@ -679,6 +679,13 @@ class Judgment(CoreDocument):
 
     class Meta(CoreDocument.Meta):
         ordering = ["title"]
+        indexes = [
+            models.Index(
+                fields=["court"],
+                include=["coredocument_ptr"],
+                name="peachjam_judgment_court_doc_ix",
+            ),
+        ]
         verbose_name = _("judgment")
         verbose_name_plural = _("judgments")
         permissions = [("api_judgment", "API judgment access")]
