@@ -15,6 +15,7 @@ from peachjam.models import (
     CitationLink,
     CoreDocument,
     DocumentNature,
+    ExtractedCitation,
     ProvisionCitation,
     ProvisionCitationCount,
     SourceFile,
@@ -27,6 +28,35 @@ from peachjam_api.views import CitationLinkViewSet
 class CitationAnalyserTestCase(TestCase):
     fixtures = ["tests/countries", "tests/languages"]
     maxDiff = None
+
+    def test_citation_counts_require_a_document_and_count_each_work_once(self):
+        docs = [
+            CoreDocument.objects.create(
+                title=f"Document {number}",
+                frbr_uri_doctype="doc",
+                frbr_uri_number=number,
+                jurisdiction_id="ZA",
+                language_id="en",
+                date=datetime(2023, 1, 1),
+            )
+            for number in ("1", "2")
+        ]
+        cited, citing = (doc.work for doc in docs)
+        missing = Work.objects.create(frbr_uri="/akn/za/doc/2023/missing")
+        ExtractedCitation.objects.bulk_create(
+            [
+                ExtractedCitation(citing_work=citing, target_work=cited),
+                ExtractedCitation(citing_work=citing, target_work=cited),
+                ExtractedCitation(citing_work=missing, target_work=cited),
+                ExtractedCitation(citing_work=citing, target_work=missing),
+            ]
+        )
+
+        ExtractedCitation.update_counts_for_work(cited)
+        ExtractedCitation.update_counts_for_work(citing)
+
+        self.assertEqual((cited.n_cited_works, cited.n_citing_works), (0, 1))
+        self.assertEqual((citing.n_cited_works, citing.n_citing_works), (1, 0))
 
     def test_html_extraction_persists_content_html_after_reload(self):
         doc = CoreDocument.objects.create(

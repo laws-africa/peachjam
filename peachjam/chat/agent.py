@@ -6,7 +6,8 @@ This module defines the chat helpers for document-based chats using OpenAI Agent
 A single chat interaction (human question + AI reply) is a run of an agent. The agent is configured
 with document-specific tools and uses a shared session to preserve conversation history.
 
-When a chat starts, the initial prompt is fetched from Langfuse and used as the agent instructions.
+When a chat starts, the initial prompt is fetched from Langfuse, or read from the class-level fallback,
+and used as the agent instructions.
 Document metadata is added to the session as a developer message to provide context for the model.
 
 # Follow-up queries
@@ -34,11 +35,10 @@ The module integrates with Langfuse for prompt management and observability of c
 The following must be configured as ENV variables:
 
 * CHAT_ENABLED = true
-* LANGFUSE_HOST = https://cloud.langfuse.com
-* LANGFUSE_PUBLIC_KEY
-* LANGFUSE_SECRET_KEY
 * OPENAI_API_KEY
 * CHAT_ASSISTANT_NAME (optional)
+
+Langfuse is optional when ``DocumentChat.INITIAL_PROMPT`` is set by a site.
 """
 
 import logging
@@ -50,6 +50,7 @@ from agents.extensions.memory import SQLAlchemySession
 from agents.items import MessageOutputItem
 from asgiref.sync import sync_to_async
 from django.conf import settings
+from django.core.exceptions import ImproperlyConfigured
 from html_to_markdown import convert as html_to_markdown
 from martor.utils import markdownify
 from requests import HTTPError
@@ -86,6 +87,7 @@ def get_session(thread) -> SQLAlchemySession:
 
 class DocumentChat:
     INITIAL_PROMPT_NAME = "chat/document/initial"
+    INITIAL_PROMPT = ""
     CHAT_MODEL_NAME = settings.OPENAI_MODEL
 
     def __init__(self, thread):
@@ -120,12 +122,35 @@ class DocumentChat:
             model=self.CHAT_MODEL_NAME,
         )
 
+    @classmethod
+    def langfuse_configured(cls) -> bool:
+        return all(
+            (os.environ.get(name) or "").strip()
+            for name in ["LANGFUSE_PUBLIC_KEY", "LANGFUSE_SECRET_KEY"]
+        )
+
     def compile_initial_prompt(self) -> str:
         app = settings.PEACHJAM["APP_NAME"]
-        prompt = langfuse.get_prompt(
-            self.INITIAL_PROMPT_NAME, cache_ttl_seconds=PROMPT_CACHE_TTL_SECS
-        )
-        return prompt.compile(app=app, user_name=self.user.get_full_name())
+        variables = {"app": app, "user_name": self.user.get_full_name()}
+
+        if self.langfuse_configured():
+            prompt = langfuse.get_prompt(
+                self.INITIAL_PROMPT_NAME,
+                cache_ttl_seconds=PROMPT_CACHE_TTL_SECS,
+                fallback=self.INITIAL_PROMPT or None,
+            )
+            return prompt.compile(**variables)
+
+        if not self.INITIAL_PROMPT.strip():
+            raise ImproperlyConfigured(
+                "Document chat requires Langfuse credentials or a non-empty "
+                "DocumentChat.INITIAL_PROMPT."
+            )
+
+        prompt = self.INITIAL_PROMPT
+        for key, value in variables.items():
+            prompt = prompt.replace(f"{{{{{key}}}}}", value)
+        return prompt
 
     def doc_metadata_text(self) -> str:
         metadata = [

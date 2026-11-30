@@ -40,12 +40,7 @@ def check_chat_configuration(app_configs, **kwargs):
             )
         )
 
-    required_env_vars = [
-        "LANGFUSE_PUBLIC_KEY",
-        "LANGFUSE_SECRET_KEY",
-        "LANGFUSE_TRACING_ENVIRONMENT",
-        "OPENAI_API_KEY",
-    ]
+    required_env_vars = ["OPENAI_API_KEY"]
     missing_env_vars = [
         env_var for env_var in required_env_vars if is_blank(os.environ.get(env_var))
     ]
