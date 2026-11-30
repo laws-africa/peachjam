@@ -1,4 +1,6 @@
 from datetime import date
+from unittest.mock import patch
+from urllib.parse import parse_qs, urlsplit
 
 from asgiref.sync import async_to_sync
 from django.contrib.auth.models import Permission, User
@@ -242,3 +244,66 @@ class TestStartDocumentChatPermissions(TestCase):
         response = self.client.get(self.chat_url(self.documents[0]))
         self.assertEqual(403, response.status_code)
         self.assertIn("not currently available", response.json()["message_html"])
+
+    def test_denied_chat_links_receive_permission_and_return_destination(self):
+        self.product.document_chat_limit = 0
+        self.product.save()
+        document_url = f"http://testserver{self.documents[0].get_absolute_url()}"
+
+        for authenticated in [False, True]:
+            with self.subTest(authenticated=authenticated):
+                if authenticated:
+                    self.activate_subscription(self.user)
+                    self.client.force_login(self.user)
+                with patch(
+                    "peachjam.auth.AccountAdapter.get_account_url",
+                    return_value="/tracked-account/",
+                ) as hook:
+                    response = self.client.get(
+                        self.chat_url(self.documents[0]),
+                        HTTP_HX_CURRENT_URL=document_url,
+                    )
+                self.assertEqual(403, response.status_code)
+                self.assertIn(
+                    'href="/tracked-account/"', response.json()["message_html"]
+                )
+                subscribe = hook.call_args_list[0]
+                self.assertEqual(subscribe.kwargs["action"], "subscribe")
+                self.assertEqual(
+                    subscribe.kwargs["permission"], "peachjam.add_documentchatthread"
+                )
+                self.assertEqual(
+                    parse_qs(urlsplit(subscribe.args[1]).query)["next"],
+                    [document_url],
+                )
+                if not authenticated:
+                    login = hook.call_args_list[1]
+                    self.assertEqual(login.kwargs["action"], "login")
+                    self.assertEqual(
+                        login.kwargs["permission"], "peachjam.add_documentchatthread"
+                    )
+                    self.assertEqual(
+                        parse_qs(urlsplit(login.args[1]).query)["next"],
+                        ["/tracked-account/"],
+                    )
+
+    def test_monthly_limit_link_uses_upgrade_attribution(self):
+        self.activate_subscription(self.user)
+        self.client.force_login(self.user)
+        for document in self.documents[:2]:
+            DocumentChatThread.objects.create(user=self.user, core_document=document)
+
+        with patch(
+            "peachjam.auth.AccountAdapter.get_account_url",
+            side_effect=lambda request, url, **kwargs: (
+                "/tracked-upgrade/" if kwargs["action"] == "upgrade" else url
+            ),
+        ) as hook:
+            response = self.client.post(self.chat_url(self.documents[2]))
+        self.assertEqual(403, response.status_code)
+        self.assertIn('href="/tracked-upgrade/"', response.json()["message_html"])
+        upgrade = hook.call_args_list[-1]
+        self.assertEqual(upgrade.kwargs["action"], "upgrade")
+        self.assertEqual(
+            upgrade.kwargs["permission"], "peachjam.add_documentchatthread"
+        )

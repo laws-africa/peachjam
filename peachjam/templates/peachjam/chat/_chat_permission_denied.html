@@ -1,5 +1,5 @@
 {% extends 'peachjam_subs/_subscription_required.html' %}
-{% load i18n %}
+{% load i18n peachjam_subs %}
 {% block anonymous-user %}
   <h5 class="card-title">{% trans "Unlock Ask AI" %}</h5>
   <p>
@@ -14,6 +14,7 @@
 {% endblock %}
 {% block authenticated-user %}
   {% if limit_reached %}
+    {% upsell_url lowest_product next_url permission=required_permission action='upgrade' as upsell_url %}
     {% blocktrans trimmed with lowest_product=lowest_product.name login_url=login_url signup_url=signup_url %}
       You've reached your limit of {{ chat_limit }} chats per month.
       Please upgrade to <a href="{{ upsell_url }}">{{ lowest_product }}</a> to unlock more chats,

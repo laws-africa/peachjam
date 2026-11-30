@@ -57,6 +57,7 @@ class DocumentChatAccessMixin(LoginRequiredMixin, PermissionRequiredMixin):
             else None
         )
         return {
+            "required_permission": self.get_permission_required()[0],
             "subscription_required": True,
             "lowest_product": lowest_product,
             "lowest_offering": lowest_offering,
