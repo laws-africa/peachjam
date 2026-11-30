@@ -211,3 +211,13 @@ class DynamicFileSystemStorageTestCase(TestCase):
         self.assertEqual("file:foo/bar.txt", sf.file.get_raw_value())
         sf.refresh_from_db()
         self.assertEqual("file:foo/bar.txt", sf.file.get_raw_value())
+
+    def test_colon_in_new_filename(self):
+        sf = SourceFile(document=self.doc)
+        sf.filename = "CASE NUMBER: 123.txt"
+        sf.mimetype = "text/plain"
+        sf.file = ContentFile(b"test data", "CASE NUMBER: 123.txt")
+        sf.save()
+        sf.refresh_from_db()
+        self.assertNotIn(":", sf.file.name)
+        self.assertEqual([b"test data"], sf.file.readlines())

@@ -1,8 +1,9 @@
 from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured
+from django.core.files import File
 from django.core.files.storage import FileSystemStorage, default_storage
 from django.db import models
-from django.db.models.fields.files import FieldFile
+from django.db.models.fields.files import FieldFile, FileDescriptor
 from django.utils.functional import cached_property
 from django.utils.module_loading import import_string
 from storages.backends.s3boto3 import S3Boto3Storage
@@ -92,10 +93,20 @@ class DynamicStorageFieldFile(FieldFile):
         )
 
 
+class DynamicStorageFileDescriptor(FileDescriptor):
+    """Strips colons from newly assigned file names, since a colon marks the storage prefix."""
+
+    def __set__(self, instance, value):
+        if isinstance(value, File) and not isinstance(value, FieldFile) and value.name:
+            value.name = clean_filename(value.name)
+        super().__set__(instance, value)
+
+
 class DynamicStorageFileField(models.FileField):
     """File field for models that dynamically looks up the storage to use for the field."""
 
     attr_class = DynamicStorageFieldFile
+    descriptor_class = DynamicStorageFileDescriptor
     get_storage = get_dynamic_storage
 
     def __init__(self, *args, **kwargs):
