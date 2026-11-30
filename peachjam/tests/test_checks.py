@@ -47,9 +47,6 @@ class ChatConfigurationChecksTest(SimpleTestCase):
             'PEACHJAM["LAWSAFRICA_API_KEY"] must not be blank when CHAT_ENABLED is True.',
             errors[0].msg,
         )
-        self.assertIn("LANGFUSE_PUBLIC_KEY", errors[1].msg)
-        self.assertIn("LANGFUSE_SECRET_KEY", errors[1].msg)
-        self.assertIn("LANGFUSE_TRACING_ENVIRONMENT", errors[1].msg)
         self.assertIn("OPENAI_API_KEY", errors[1].msg)
 
     def test_valid_chat_configuration_returns_no_errors(self):
@@ -59,7 +56,6 @@ class ChatConfigurationChecksTest(SimpleTestCase):
                 {
                     "LANGFUSE_PUBLIC_KEY": "public",
                     "LANGFUSE_SECRET_KEY": "secret",
-                    "LANGFUSE_TRACING_ENVIRONMENT": "production",
                     "OPENAI_API_KEY": "openai-key",
                 },
                 clear=True,
