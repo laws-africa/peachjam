@@ -40,12 +40,7 @@ def check_chat_configuration(app_configs, **kwargs):
             )
         )
 
-    required_env_vars = [
-        "LANGFUSE_PUBLIC_KEY",
-        "LANGFUSE_SECRET_KEY",
-        "LANGFUSE_TRACING_ENVIRONMENT",
-        "OPENAI_API_KEY",
-    ]
+    required_env_vars = ["OPENAI_API_KEY"]
     missing_env_vars = [
         env_var for env_var in required_env_vars if is_blank(os.environ.get(env_var))
     ]
@@ -55,6 +50,18 @@ def check_chat_configuration(app_configs, **kwargs):
                 f"Missing required environment variables for when CHAT_ENABLED is True: "
                 f"{', '.join(missing_env_vars)}.",
                 id="peachjam.E002",
+            )
+        )
+
+    from peachjam.chat.agent import DocumentChat
+
+    if not DocumentChat.langfuse_configured() and is_blank(DocumentChat.INITIAL_PROMPT):
+        errors.append(
+            Error(
+                "Document chat requires LANGFUSE_PUBLIC_KEY and "
+                "LANGFUSE_SECRET_KEY, or a non-empty "
+                "DocumentChat.INITIAL_PROMPT.",
+                id="peachjam.E003",
             )
         )
 
