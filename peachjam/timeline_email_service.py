@@ -5,7 +5,8 @@ from datetime import timedelta
 from typing import Any
 
 from django.conf import settings
-from django.db.models import Q
+from django.db.models import Q, Window
+from django.db.models.functions import RowNumber
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.formats import date_format
@@ -62,7 +63,7 @@ class EmailAlertSavedSearch:
 @dataclass
 class EmailAlertCitingDocument:
     document: Any
-    provision_citations: Any
+    provision_citations: list[ProvisionCitation]
 
 
 @dataclass
@@ -513,6 +514,7 @@ class EmailAlertBuilder:
     @classmethod
     def citations(cls, events):
         saved_documents = OrderedDict()
+        excerpts_by_pair = {}
         count = 0
         for event in events:
             saved_document = event.user_following.saved_document
@@ -527,18 +529,37 @@ class EmailAlertBuilder:
                 item["total_count"] += 1
                 if count >= cls.MAX_ENTRIES_PER_CATEGORY:
                     continue
-                provision_citations = ProvisionCitation.objects.filter(
-                    citing_document=citing_document,
-                    work=saved_document.work,
-                    whole_work=False,
-                )[:2]
+                excerpts = excerpts_by_pair.setdefault(
+                    (citing_document.pk, saved_document.work_id), []
+                )
                 item["citing_documents"].append(
                     EmailAlertCitingDocument(
                         document=citing_document,
-                        provision_citations=provision_citations,
+                        provision_citations=excerpts,
                     )
                 )
                 count += 1
+
+        if excerpts_by_pair:
+            pairs = Q()
+            for document_id, work_id in excerpts_by_pair:
+                pairs |= Q(citing_document_id=document_id, work_id=work_id)
+            excerpts = (
+                ProvisionCitation.objects.filter(pairs, whole_work=False)
+                .annotate(
+                    excerpt_number=Window(
+                        expression=RowNumber(),
+                        partition_by=["citing_document_id", "work_id"],
+                        order_by="pk",
+                    )
+                )
+                .filter(excerpt_number__lte=2)
+                .order_by("pk")
+            )
+            for excerpt in excerpts:
+                excerpts_by_pair[excerpt.citing_document_id, excerpt.work_id].append(
+                    excerpt
+                )
 
         return (
             [

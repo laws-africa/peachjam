@@ -102,13 +102,16 @@ dependencies = [
     "python-json-logger>=4.1.0",
     "python-magic>=0.4.25",
     "requests>=2.27.1",
-    "sentry-sdk>=2.24.1",
+    "sentry-sdk>=2.24.1,<3",
     "setproctitle",
     "uvloop>=0.21.0",
     "uvicorn>=0.34.2",
     "uvicorn-worker>=0.3.0",
     "whitenoise==5.3.0",
 ]
+
+[tool.peachjam.sentry]
+release-package = "peachjam"
 
 [tool.setuptools.data-files]
 "bin" = [

@@ -1,3 +1,4 @@
+import datetime
 import json
 from pathlib import Path
 from types import SimpleNamespace
@@ -8,8 +9,10 @@ from django.conf import settings
 from django.contrib.auth.models import Permission, User
 from django.contrib.contenttypes.models import ContentType
 from django.core.cache import cache
+from django.db import connection
 from django.template.loader import render_to_string
 from django.test import RequestFactory, TestCase, override_settings
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from elastic_transport import ConnectionTimeout
 from elasticsearch_dsl import Search
@@ -24,7 +27,10 @@ from peachjam.models import (
     Judge,
     Judgment,
     Label,
+    LeadingAuthority,
+    LegalSubject,
     Locality,
+    Taxonomy,
 )
 from peachjam_search.entity_matcher import EntitySearchHit
 from peachjam_search.models import (
@@ -391,6 +397,25 @@ class SearchViewsTest(TestCase):
         self.assertContains(response, "Debug")
         self.assertContains(response, reverse("search:search_debug"))
 
+    def test_search_page_names_the_topics_it_is_limited_to(self):
+        root = Taxonomy.add_root(name="Investment law")
+        child = root.add_child(name="Land access")
+        Taxonomy.add_root(name="Labour")
+
+        response = self.client.get(
+            reverse("search:search"),
+            {"q": "lease", "taxonomies": [root.slug, child.slug, "no-such-topic"]},
+        )
+
+        self.assertEqual(
+            {root.slug: "Investment law", child.slug: "Land access"},
+            response.context["labels"]["taxonomies"],
+        )
+        self.assertEqual(
+            {},
+            self.client.get(reverse("search:search")).context["labels"]["taxonomies"],
+        )
+
     def test_find_documents_has_staff_debug_entrypoint(self):
         source = (
             Path(__file__).parents[2]
@@ -594,7 +619,9 @@ class SearchViewsTest(TestCase):
 
     @patch("peachjam_search.compiler.RetrieverSearch.execute", autospec=True)
     def test_search(self, mock_search):
-        doc = CoreDocument.objects.first()
+        documents = list(
+            Judgment.objects.filter(court__isnull=False).select_related("court")[:2]
+        )
 
         def resp(search):
             return Response(
@@ -616,6 +643,7 @@ class SearchViewsTest(TestCase):
                                     "expression_frbr_uri": doc.expression_frbr_uri,
                                 },
                             }
+                            for doc in documents
                         ],
                     },
                 },
@@ -623,9 +651,22 @@ class SearchViewsTest(TestCase):
 
         mock_search.side_effect = resp
 
-        response = self.client.get(reverse("search:search_documents") + "?search=test")
+        with CaptureQueriesContext(connection) as queries:
+            response = self.client.get(
+                reverse("search:search_documents") + "?search=test"
+            )
+
         self.assertEqual(response.status_code, 200)
         self.assertIn("max-age=900", response.headers["Cache-Control"])
+        self.assertEqual(len(documents), 2)
+        for doc in documents:
+            self.assertIn(doc.court.name, response.json()["results_html"])
+        court_queries = [
+            q["sql"]
+            for q in queries
+            if 'FROM "peachjam_court" WHERE "peachjam_court"."id"' in q["sql"]
+        ]
+        self.assertEqual(len(court_queries), 1)
 
     @patch("peachjam_search.compiler.RetrieverSearch.execute", autospec=True)
     def test_search_includes_entity_hits_above_document_hits(self, mock_search):
@@ -1068,6 +1109,48 @@ class SearchViewsTest(TestCase):
 
         self.assertIn("Reported", html)
         self.assertIn("badge rounded-pill bg-success", html)
+
+    def test_search_hit_defers_leading_authority_until_before_summary(self):
+        request = RequestFactory().get("/search/?search=test")
+        document = Judgment.objects.first()
+        document.blurb = "Search result summary."
+        document.save(update_fields=["blurb"])
+        LeadingAuthority.objects.create(
+            judgment=document,
+            subject=LegalSubject.objects.create(
+                name="Plascon-Evans rule",
+                subject_type=LegalSubject.DOCTRINE,
+            ),
+            editorial_note="The leading formulation of the rule.",
+            reviewed_on=datetime.date(2026, 8, 1),
+            published=True,
+        )
+        hit = {
+            "document": document,
+            "position": 1,
+            "best_match": False,
+            "highlight": {},
+            "pages": [],
+            "provisions": [],
+        }
+
+        html = render_to_string(
+            "peachjam_search/_search_hit.html",
+            {
+                "request": request,
+                "hit": hit,
+                "show_jurisdiction": False,
+                "can_debug": False,
+            },
+            request=request,
+        )
+
+        placeholder = f"leading-authority-listing--{document.pk}"
+        self.assertIn(placeholder, html)
+        self.assertIn(f'data-leading-authority-document-id="{document.pk}"', html)
+        self.assertIn('data-leading-authority-presentation="listing"', html)
+        self.assertLess(html.index(placeholder), html.index("Search result summary."))
+        self.assertNotIn("Plascon-Evans rule", html)
 
     def test_search_hit_flynote_preserves_line_breaks(self):
         request = RequestFactory().get("/search/?search=test")

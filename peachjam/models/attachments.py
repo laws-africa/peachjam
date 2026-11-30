@@ -169,7 +169,8 @@ class SourceFile(AttributeHooksMixin, AttachmentAbstractModel):
             convert_source_file_to_pdf(self.id, creator=self.document)
 
     def filename_extension(self):
-        return os.path.splitext(self.filename)[1][1:]
+        # Older Indigo imports retained the quotes from Content-Disposition headers.
+        return os.path.splitext(self.filename.strip('"'))[1][1:]
 
     def filename_for_download(self, ext=None):
         """Return a generated filename appropriate for use when downloading this source file."""
@@ -181,7 +182,9 @@ class SourceFile(AttributeHooksMixin, AttachmentAbstractModel):
         """For S3-backed storages, set the content-disposition header to a filename suitable for download. This is
         only when serving the file from S3 or some other CDN backed by S3 (including CloudFront and CloudFlare).
         """
-        if not self.source_url and getattr(self.file.storage, "bucket_name", None):
+        if self.source_url or getattr(self.file.storage, "silent_readonly", False):
+            return
+        if getattr(self.file.storage, "bucket_name", None):
             metadata = self.file.storage.get_object_parameters(self.file.name)
             metadata["ContentDisposition"] = (
                 f'attachment; filename="{self.filename_for_download()}"'
@@ -202,7 +205,7 @@ class SourceFile(AttributeHooksMixin, AttachmentAbstractModel):
         pk = self.pk
         super().save(*args, **kwargs)
         if not pk:
-            # first save, set the download filename
+            # First save: writable storage can update the download filename.
             self.set_download_filename()
 
     @on_attribute_changed(BEFORE_SAVE, ["file"], ["file_as_pdf"])

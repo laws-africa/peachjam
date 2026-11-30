@@ -4,7 +4,7 @@ from countries_plus.models import Country
 from django.test import TestCase
 
 from peachjam.adapters import RatificationsAdapter
-from peachjam.models import Ratification, RatificationCountry, Work
+from peachjam.models import Ratification, RatificationCountry, Work, pj_settings
 
 
 class TestRatificationsAdapter(TestCase):
@@ -63,6 +63,21 @@ class TestRatificationsAdapter(TestCase):
             [datetime.date(2023, 9, 1)],
             [c.signature_date for c in ratification.countries.all()],
         )
+
+    def test_countries_list_loads_countries_together_and_prioritises_the_site(self):
+        ratification = Ratification.objects.create(work=self.work)
+        RatificationCountry.objects.bulk_create(
+            RatificationCountry(ratification=ratification, country_id=code)
+            for code in ("ZA", "AA")
+        )
+        config = pj_settings()
+        config.default_document_jurisdiction_id = "ZA"
+        config.save(update_fields=["default_document_jurisdiction"])
+
+        with self.assertNumQueries(2):
+            codes = [record.country.pk for record in ratification.countries_list()]
+
+        self.assertEqual(codes, ["ZA", "AA"])
 
     def test_update_ratifications(self):
         ratification = Ratification.objects.create(

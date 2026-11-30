@@ -27,6 +27,7 @@ from peachjam.models import (
     Locality,
     PeachJamSettings,
     Predicate,
+    ProvisionCitation,
     Relationship,
     SavedDocument,
     Taxonomy,
@@ -680,6 +681,10 @@ class TimelineRelationshipTests(TestCase):
             slug="overturns",
         )
 
+    def test_update_follows_loads_saved_documents_in_one_query(self):
+        with self.assertNumQueries(1):
+            UserFollowing.update_follows_for_user(self.user)
+
     def test_update_new_relationship_follows_creates_timeline_events(self):
         amendment = Relationship.objects.create(
             subject_work=self.followed_work,
@@ -921,6 +926,57 @@ class TimelineRelationshipTests(TestCase):
 
         self.assertFalse(
             TimelineEvent.objects.filter(user_following=self.follow_followed).exists()
+        )
+
+    def test_digest_batches_two_provision_excerpts_per_citing_document_and_work(self):
+        citing = self.amending_work.documents.first()
+        other_citing = self.repealing_work.documents.first()
+        self.saved_followed.document = self.followed_work.documents.first()
+        self.saved_overturned.document = self.overturned_work.documents.first()
+        self.follow_followed.saved_document = self.saved_followed
+        self.follow_overturned.saved_document = self.saved_overturned
+
+        for document, target, excerpt, whole_work in (
+            (citing, self.followed_work, "First excerpt", False),
+            (citing, self.followed_work, "Second excerpt", False),
+            (citing, self.followed_work, "Third excerpt", False),
+            (other_citing, self.followed_work, "Whole work only", True),
+            (citing, self.overturned_work, "Excerpt for other work", False),
+            (other_citing, self.overturned_work, "Unrelated pair", False),
+        ):
+            ProvisionCitation.objects.create(
+                citing_document=document,
+                work=target,
+                exact=excerpt,
+                whole_work=whole_work,
+                provision_eid=None if whole_work else "sec_1",
+            )
+
+        events = [
+            SimpleNamespace(
+                user_following=self.follow_followed,
+                subject_documents=[citing, other_citing],
+            ),
+            SimpleNamespace(
+                user_following=self.follow_overturned,
+                subject_documents=[citing],
+            ),
+        ]
+
+        with self.assertNumQueries(1):
+            citations, total_count = EmailAlertBuilder.citations(events)
+            excerpts = [
+                [
+                    [excerpt.exact for excerpt in item.provision_citations]
+                    for item in citation.citing_documents
+                ]
+                for citation in citations
+            ]
+
+        self.assertEqual(total_count, 3)
+        self.assertEqual(
+            excerpts,
+            [[["First excerpt", "Second excerpt"], []], [["Excerpt for other work"]]],
         )
 
     def test_send_email_alert_consolidates_relationship_updates(self):

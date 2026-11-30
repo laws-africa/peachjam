@@ -8,7 +8,7 @@ from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin, PermissionRequiredMixin
 from django.core.exceptions import ValidationError
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Q, prefetch_related_objects
 from django.http import HttpResponseRedirect, QueryDict
 from django.http.response import (
     Http404,
@@ -47,10 +47,12 @@ from rest_framework.viewsets import GenericViewSet
 
 from peachjam.models import (
     Author,
+    CauseList,
     CourtRegistry,
     Judge,
     Judgment,
     Label,
+    Taxonomy,
     pj_settings,
 )
 from peachjam.views import AtomicPostMixin
@@ -136,9 +138,18 @@ class SearchView(TemplateView):
             "judge": Judge.model_label_plural,
             "searchPlaceholder": search_placeholder_text,
             "documentLabels": LabelSerializer(Label.objects.all(), many=True).data,
+            "taxonomies": self.get_taxonomy_labels(),
         }
         context["show_jurisdiction"] = settings.PEACHJAM["SEARCH_JURISDICTION_FILTER"]
         return context
+
+    def get_taxonomy_labels(self):
+        """Names of the topics the search is limited to, keyed by slug."""
+        slugs = self.request.GET.getlist("taxonomies")
+        if not slugs:
+            return {}
+        topics = Taxonomy.objects.filter(slug__in=slugs)
+        return {topic.slug: topic.name for topic in topics}
 
 
 class DocumentSearchView(TemplateView):
@@ -203,6 +214,13 @@ class DocumentSearchView(TemplateView):
         SearchHit.attach_documents(hits)
         # only keep those with documents
         hits = [h for h in hits if h.document]
+        documents = [hit.document for hit in hits]
+        for model in (Judgment, CauseList):
+            prefetch_related_objects(
+                [document for document in documents if isinstance(document, model)],
+                "court",
+            )
+        Judgment.prefetch_linked_flynotes(documents)
         entity_hits = self.save_entity_results(trace, self.match_entities(engine))
         flynote_hits = self.match_flynotes(engine, hits)
         flynote_hits = self.save_flynote_results(trace, flynote_hits)
@@ -778,6 +796,13 @@ class AllowSavedSearchesMixin:
 class SavedSearchButtonView(AllowSavedSearchesMixin, TemplateView):
     template_name = "peachjam_search/saved_search_button.html"
 
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["create_saved_search_permission"] = (
+            SavedSearchCreateView.permission_required
+        )
+        return context
+
     def get(self, *args, **kwargs):
         if self.request.user.is_authenticated and self.request.htmx:
             params = dict(
@@ -838,6 +863,9 @@ class BaseSavedSearchFormView(
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
+        context["create_saved_search_permission"] = (
+            SavedSearchCreateView.permission_required
+        )
         sub = Subscription.objects.active_for_user(self.request.user).first()
         if sub:
             (

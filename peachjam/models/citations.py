@@ -3,7 +3,7 @@ from datetime import timedelta
 from random import randint
 
 from django.db import models
-from django.db.models import F, Window
+from django.db.models import Exists, F, OuterRef, Window
 from django.db.models.functions import RowNumber
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
@@ -100,19 +100,29 @@ class ExtractedCitation(models.Model):
 
     @classmethod
     def for_citing_works(cls, work):
+        from .core_document import CoreDocument
+
         # only returns works with an associated document
         return (
             cls.objects.prefetch_related("citing_work", "target_work")
-            .filter(citing_work=work, target_work__documents__isnull=False)
+            .filter(
+                Exists(CoreDocument.objects.filter(work_id=OuterRef("target_work_id"))),
+                citing_work=work,
+            )
             .order_by("target_work_id")
             .distinct("target_work")
         )
 
     @classmethod
     def for_target_works(cls, work):
+        from .core_document import CoreDocument
+
         return (
             cls.objects.prefetch_related("citing_work", "target_work")
-            .filter(target_work=work, citing_work__documents__isnull=False)
+            .filter(
+                Exists(CoreDocument.objects.filter(work_id=OuterRef("citing_work_id"))),
+                target_work=work,
+            )
             .order_by("citing_work_id")
             .distinct("citing_work")
         )

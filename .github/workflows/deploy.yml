@@ -30,38 +30,38 @@ jobs:
             exit 1
           fi
 
-  # ------------------
-  # web3.laws.africa
-  # ------------------
-
-  deploy-gazettes:
-    if: ${{ !cancelled() && needs.preconditions.result == 'success' }}
-    name: Deploy to gazettes.africa
+  sentry-release:
+    name: Record Sentry release and production deployment
     needs:
       - preconditions
+    if: ${{ needs.preconditions.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - name: git push to gazettes.africa
-        uses: dokku/github-action@master
+      - name: Record release and production deployment
+        uses: getsentry/action-release@v3
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_ORG: lawsafrica
+          SENTRY_PROJECT: lii
         with:
-          ssh_private_key: ${{ secrets.SSH_DEPLOYMENT_KEY }}
-          git_remote_url: 'ssh://dokku@web3.laws.africa:22/gazettes'
-          git_push_flags: '--force'
-      - name: git push to backend1
-        uses: dokku/github-action@master
-        with:
-          ssh_private_key: ${{ secrets.SSH_DEPLOYMENT_KEY }}
-          git_remote_url: 'ssh://dokku@backend1.laws.africa:22/gazettes'
-          git_push_flags: '--force'
+          environment: production
+          release: peachjam@${{ github.sha }}
+          set_commits: manual
+          repo: laws-africa/peachjam
+          commit: ${{ github.sha }}
+          previous_commit: ${{ github.event.before }}
+
+  # ------------------
+  # web3.laws.africa
+  # ------------------
 
   deploy-malawilii:
     if: ${{ !cancelled() && needs.preconditions.result == 'success' }}
     name: Deploy to malawilii
     needs:
-      - deploy-gazettes
       - preconditions
     runs-on: ubuntu-latest
     steps:

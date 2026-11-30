@@ -27,7 +27,12 @@ from sentry_sdk.integrations.django import DjangoIntegration
 from sentry_sdk.integrations.logging import LoggingIntegration
 
 from peachjam.logging import LoggingContextFilter
-from peachjam.sentry import sentry_profiles_sampler, sentry_traces_sampler
+from peachjam.sentry import (
+    get_sentry_release_info,
+    get_sentry_runtime_tags,
+    sentry_profiles_sampler,
+    sentry_traces_sampler,
+)
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -184,10 +189,16 @@ TEMPLATES = [
     },
 ]
 
+SENTRY_RELEASE_INFO = get_sentry_release_info()
+
 PEACHJAM = {
     "APP_NAME": os.environ.get("APP_NAME", "Peachjam"),
     "SENTRY_DSN_KEY": os.environ.get("SENTRY_DSN_KEY"),
     "SENTRY_ENVIRONMENT": os.environ.get("SENTRY_ENVIRONMENT", "staging"),
+    "SENTRY_RELEASE": SENTRY_RELEASE_INFO.release,
+    "SENTRY_RELEASE_PACKAGE": SENTRY_RELEASE_INFO.package,
+    "APPLICATION_REVISION": SENTRY_RELEASE_INFO.revision,
+    "PEACHJAM_REVISION": SENTRY_RELEASE_INFO.peachjam_revision,
     "LAWSAFRICA_API_KEY": os.environ.get(
         "LAWSAFRICA_API_KEY", os.environ.get("CITATOR_API_KEY")
     ),
@@ -333,19 +344,11 @@ if DEBUG:
 # Database
 # https://docs.djangoproject.com/en/3.2/ref/settings/#databases
 default_db_url = "postgres://peachjam:peachjam@localhost:5432/peachjam"
-gazette_db_url = "postgres://indigo:indigo@localhost:5432/indigo"
 default_db_config = dj_database_url.config(default=default_db_url)
 # pgbouncer transaction pooling requires DISABLE_SERVER_SIDE_CURSORS
 default_db_config["DISABLE_SERVER_SIDE_CURSORS"] = True
-gazette_db_config = dj_database_url.config(
-    default=gazette_db_url, env="GAZETTES_DATABASE_URL"
-)
-gazette_db_config["DISABLE_SERVER_SIDE_CURSORS"] = True
+DATABASES = {"default": default_db_config}
 
-DATABASES = {
-    "default": default_db_config,
-    "gazettes_africa": gazette_db_config,
-}
 CONN_MAX_AGE = int(os.environ.get("CONN_MAX_AGE", 0))
 
 # descriptive name for this application in psql's pg_stat_activity output, to help link connections to apps
@@ -488,8 +491,17 @@ if not DEBUG:
     )
 
     def before_send(event, hint):
-        # set the app name on all events
-        event.setdefault("tags", {})["app_name"] = PEACHJAM["APP_NAME"]
+        tags = event.setdefault("tags", {})
+        tags["app_name"] = PEACHJAM["APP_NAME"]
+        if SENTRY_RELEASE_INFO.package:
+            tags["application_package"] = SENTRY_RELEASE_INFO.package
+        if SENTRY_RELEASE_INFO.peachjam_revision:
+            tags["peachjam_revision"] = SENTRY_RELEASE_INFO.peachjam_revision
+        tags.update(get_sentry_runtime_tags())
+
+        event.setdefault("contexts", {})["application_versions"] = (
+            SENTRY_RELEASE_INFO.context()
+        )
 
         # don't set /static to Sentry, to avoid using up quota
         if "request" in event and event["request"].get("url"):
@@ -501,6 +513,7 @@ if not DEBUG:
     sentry_sdk.init(
         dsn=PEACHJAM["SENTRY_DSN_KEY"],
         environment=PEACHJAM["SENTRY_ENVIRONMENT"],
+        release=PEACHJAM["SENTRY_RELEASE"],
         integrations=[DjangoIntegration(), sentry_logging],
         before_send=before_send,
         before_send_transaction=before_send,
@@ -535,23 +548,39 @@ SASS_PROCESSOR_INCLUDE_DIRS = [
 # determine whether an individual file is in S3 or a local file.
 #
 # In DEBUG mode, we default to the default locale file storage. In production, we use S3.
+# Sign direct downloads against the S3 API endpoint rather than a public custom domain.
+AWS_S3_CUSTOM_DOMAIN = None
+AWS_QUERYSTRING_AUTH = True
+AWS_QUERYSTRING_EXPIRE = 300
+
+# Map S3 buckets to R2 mirrors for download URLs only. S3 remains the primary store.
+R2_DOWNLOAD_BUCKETS = {"lawsafrica-gazettes-archive": "gazettes-archive"}
+R2_ENDPOINT_URL = os.environ.get("R2_ENDPOINT_URL", "")
+R2_ACCESS_KEY_ID = os.environ.get("R2_ACCESS_KEY_ID", "")
+R2_SECRET_ACCESS_KEY = os.environ.get("R2_SECRET_ACCESS_KEY", "")
+
 DYNAMIC_STORAGE = {
     # use file storage by default
     "DEFAULTS": {"": "file:"},
     "PREFIXES": {
         # storage backends for the different prefixes
         "file": {"storage": "peachjam.storage.DynamicFileSystemStorage"},
-        "s3": {"storage": "peachjam.storage.DynamicS3Boto3Storage"},
+        "s3": {
+            "storage": "peachjam.storage.DynamicS3Boto3Storage",
+            "buckets": {
+                # Consuming sites must not mutate the shared archive's objects.
+                "lawsafrica-gazettes-archive": {"silent_readonly": True},
+            },
+        },
     },
 }
 
 if not DEBUG:
     # AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY are set as env variables
-    DEFAULT_FILE_STORAGE = "storages.backends.s3boto3.S3Boto3Storage"
+    DEFAULT_FILE_STORAGE = "peachjam.storage.S3Storage"
     AWS_STORAGE_BUCKET_NAME = os.environ.get("AWS_STORAGE_BUCKET_NAME", "")
     AWS_S3_REGION_NAME = os.environ.get("AWS_S3_REGION_NAME", "")
     AWS_S3_SIGNATURE_VERSION = "s3v4"
-    AWS_QUERYSTRING_AUTH = True
 
     # In production, use S3 and the default S3 bucket
     DYNAMIC_STORAGE["DEFAULTS"][""] = f"s3:{AWS_STORAGE_BUCKET_NAME}:"
