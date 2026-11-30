@@ -53,16 +53,4 @@ def check_chat_configuration(app_configs, **kwargs):
             )
         )
 
-    from peachjam.chat.agent import DocumentChat
-
-    if not DocumentChat.langfuse_configured() and is_blank(DocumentChat.INITIAL_PROMPT):
-        errors.append(
-            Error(
-                "Document chat requires LANGFUSE_PUBLIC_KEY and "
-                "LANGFUSE_SECRET_KEY, or a non-empty "
-                "DocumentChat.INITIAL_PROMPT.",
-                id="peachjam.E003",
-            )
-        )
-
     return errors
