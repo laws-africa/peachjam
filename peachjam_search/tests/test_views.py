@@ -9,8 +9,10 @@ from django.conf import settings
 from django.contrib.auth.models import Permission, User
 from django.contrib.contenttypes.models import ContentType
 from django.core.cache import cache
+from django.db import connection
 from django.template.loader import render_to_string
 from django.test import RequestFactory, TestCase, override_settings
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from elastic_transport import ConnectionTimeout
 from elasticsearch_dsl import Search
@@ -617,7 +619,9 @@ class SearchViewsTest(TestCase):
 
     @patch("peachjam_search.compiler.RetrieverSearch.execute", autospec=True)
     def test_search(self, mock_search):
-        doc = CoreDocument.objects.first()
+        documents = list(
+            Judgment.objects.filter(court__isnull=False).select_related("court")[:2]
+        )
 
         def resp(search):
             return Response(
@@ -639,6 +643,7 @@ class SearchViewsTest(TestCase):
                                     "expression_frbr_uri": doc.expression_frbr_uri,
                                 },
                             }
+                            for doc in documents
                         ],
                     },
                 },
@@ -646,9 +651,22 @@ class SearchViewsTest(TestCase):
 
         mock_search.side_effect = resp
 
-        response = self.client.get(reverse("search:search_documents") + "?search=test")
+        with CaptureQueriesContext(connection) as queries:
+            response = self.client.get(
+                reverse("search:search_documents") + "?search=test"
+            )
+
         self.assertEqual(response.status_code, 200)
         self.assertIn("max-age=900", response.headers["Cache-Control"])
+        self.assertEqual(len(documents), 2)
+        for doc in documents:
+            self.assertIn(doc.court.name, response.json()["results_html"])
+        court_queries = [
+            q["sql"]
+            for q in queries
+            if 'FROM "peachjam_court" WHERE "peachjam_court"."id"' in q["sql"]
+        ]
+        self.assertEqual(len(court_queries), 1)
 
     @patch("peachjam_search.compiler.RetrieverSearch.execute", autospec=True)
     def test_search_includes_entity_hits_above_document_hits(self, mock_search):

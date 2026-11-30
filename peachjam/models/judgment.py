@@ -1,5 +1,6 @@
 import hashlib
 import logging
+from collections import defaultdict
 from urllib.parse import quote
 
 from countries_plus.models import Country
@@ -708,18 +709,53 @@ class Judgment(CoreDocument):
         if not self.flynote_topics_enabled() or not self.flynote:
             return []
 
-        return [
-            {
-                "flynote": judgment_flynote.flynote,
-                "nodes": [
-                    *judgment_flynote.flynote.get_ancestors(),
-                    judgment_flynote.flynote,
-                ],
-            }
-            for judgment_flynote in self.flynotes.select_related("flynote").order_by(
-                "flynote__path"
-            )
+        return self.get_linked_flynotes([self.pk]).get(self.pk, [])
+
+    @classmethod
+    def prefetch_linked_flynotes(cls, documents):
+        """Load the linked flynote trees for judgments rendered together."""
+        if not cls.flynote_topics_enabled():
+            return
+        judgments = [
+            document
+            for document in documents
+            if isinstance(document, cls)
+            and document.flynote
+            and "linked_flynotes" not in document.__dict__
         ]
+        linked = cls.get_linked_flynotes([judgment.pk for judgment in judgments])
+        for judgment in judgments:
+            judgment.linked_flynotes = linked.get(judgment.pk, [])
+
+    @staticmethod
+    def get_linked_flynotes(judgment_ids):
+        links = list(
+            JudgmentFlynote.objects.filter(document_id__in=judgment_ids)
+            .select_related("flynote")
+            .order_by("flynote__path")
+        )
+        # Treebeard stores a node's ancestors as fixed-length prefixes of its path.
+        paths_by_leaf = {
+            link.flynote.path: [
+                link.flynote.path[:end]
+                for end in range(
+                    Flynote.steplen, len(link.flynote.path), Flynote.steplen
+                )
+            ]
+            for link in links
+        }
+        ancestor_paths = {path for paths in paths_by_leaf.values() for path in paths}
+        ancestors = Flynote.objects.in_bulk(ancestor_paths, field_name="path")
+        linked = defaultdict(list)
+        for link in links:
+            leaf = link.flynote
+            nodes = [
+                ancestors[path]
+                for path in paths_by_leaf[leaf.path]
+                if path in ancestors
+            ]
+            linked[link.document_id].append({"flynote": leaf, "nodes": [*nodes, leaf]})
+        return linked
 
     @property
     def flynote_lines(self):

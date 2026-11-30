@@ -499,11 +499,15 @@ class UserFollowing(models.Model):
 
     @classmethod
     def update_follows_for_user(cls, user):
-        follows = user.following.filter(subscription_locked_at__isnull=True).filter(
-            models.Q(saved_search__isnull=True)
-            | models.Q(saved_search__subscription_locked_at__isnull=True),
-            models.Q(saved_document__isnull=True)
-            | models.Q(saved_document__subscription_locked_at__isnull=True),
+        follows = (
+            user.following.filter(subscription_locked_at__isnull=True)
+            .filter(
+                models.Q(saved_search__isnull=True)
+                | models.Q(saved_search__subscription_locked_at__isnull=True),
+                models.Q(saved_document__isnull=True)
+                | models.Q(saved_document__subscription_locked_at__isnull=True),
+            )
+            .select_related("saved_document", "saved_search")
         )
         for follow in follows:
             follow.update_follow()

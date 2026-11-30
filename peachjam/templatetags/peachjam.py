@@ -2,6 +2,7 @@ import datetime
 import hashlib
 import json
 import re
+from collections.abc import Iterator
 from typing import Literal
 from urllib.parse import urljoin
 
@@ -20,10 +21,19 @@ from django.utils.translation import gettext as _
 from peachjam.account_urls import account_url as build_account_url
 from peachjam.analysis.flynotes import FlynoteDisplayGrouper
 from peachjam.auth import user_display
-from peachjam.models import DocumentChatThread
+from peachjam.models import DocumentChatThread, Judgment
 from peachjam.xmlutils import qualify_local_refs as qualify_local_refs_html
 
 register = template.Library()
+
+
+@register.simple_tag
+def prefetch_linked_flynotes(documents):
+    if documents is not None and Judgment.flynote_topics_enabled():
+        if isinstance(documents, Iterator):
+            documents = list(documents)
+        Judgment.prefetch_linked_flynotes(documents)
+    return documents
 
 
 @register.simple_tag
