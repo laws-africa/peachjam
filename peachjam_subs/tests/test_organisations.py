@@ -48,6 +48,8 @@ class OrganisationServiceTests(TestCase):
         EmailAddress.objects.create(
             user=self.member, email=self.member.email, verified=True, primary=True
         )
+        for offering in ProductOffering.objects.all():
+            offering.product.selectable_offerings.add(offering)
         self.offering = ProductOffering.objects.get(pk=1)
         assign_perm("peachjam_subs.can_subscribe", self.owner, self.offering)
         self.organisation = organisation_service.create_organisation(
@@ -155,9 +157,7 @@ class OrganisationServiceTests(TestCase):
         available = organisation_service.offerings_available_to_organisation(
             self.organisation
         )
-        self.assertIn(
-            standard, available
-        )  # Existing owner permission retains the standard choice.
+        self.assertIn(standard, available)  # Explicit permission retains private setup.
         self.assertNotIn(campaign, available)
         self.assertTrue(standard.allow_discounts)
         self.assertIsNone(standard.initial_period_months)

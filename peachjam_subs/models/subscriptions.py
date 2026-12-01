@@ -369,8 +369,8 @@ class ProductOffering(models.Model):
         qs = get_objects_for_user(
             user, "peachjam_subs.can_subscribe", klass=cls
         ).filter(
-            # only show offerings for products that explicitly configured selectable offerings
-            product__selectable_offerings__isnull=False
+            # Require this offering itself to be explicitly selectable.
+            selectable_for_products__isnull=False
         )
         qs = qs.exclude(
             # exclude currently active (non-trial) subscription
