@@ -24,7 +24,7 @@ from peachjam.forms import (
     LegislationFilterForm,
     UnconstitutionalProvisionFilterForm,
 )
-from peachjam.helpers import add_slash, add_slash_to_frbr_uri, get_language
+from peachjam.helpers import add_slash, add_slash_to_frbr_uri
 from peachjam.models import (
     CoreDocument,
     Glossary,
@@ -191,8 +191,9 @@ class LegislationDetailView(SubscriptionRequiredMixin, BaseDocumentDetailView):
         context["notices"] = self.get_notices()
         context["child_documents_count"] = (
             self.model.objects.filter(parent_work=self.object.work, published=True)
-            .preferred_language(get_language(self.request))
-            .latest_expression()
+            .order_by()
+            .values("work_id")
+            .distinct()
             .count()
         )
         return context

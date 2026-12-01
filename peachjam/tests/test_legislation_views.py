@@ -77,6 +77,18 @@ class SubsidiaryLegislationCountTest(TestCase):
         self.assertEqual(detail.context["child_documents_count"], 2)
         self.assertEqual(len(listing.context["documents"]), 1)
 
+    def test_badge_counts_works_regardless_of_published_expression_language(self):
+        self.create_child("rules", published=False)
+        self.create_child("rules", language=Language.objects.get(pk="fr"))
+        self.create_child(
+            "rules", date=date(2021, 1, 1), language=Language.objects.get(pk="fr")
+        )
+
+        response = self.client.get(reverse("document_detail", kwargs=self.url_kwargs))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["child_documents_count"], 1)
+
     def test_unpublished_children_do_not_show_tab(self):
         self.create_child("unpublished", published=False)
 
