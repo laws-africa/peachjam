@@ -94,7 +94,6 @@ class OrganisationService:
         queryset = ProductOffering.objects.filter(
             Q(pk__in=self.public_offerings().values("pk")) | Q(pk__in=permitted_ids),
             available_to_organisations=True,
-            selectable_for_products__isnull=False,
         )
         if organisation:
             queryset = queryset.filter(pricing_plan__period=organisation.billing_period)

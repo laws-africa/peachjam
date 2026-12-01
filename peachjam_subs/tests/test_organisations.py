@@ -157,9 +157,7 @@ class OrganisationServiceTests(TestCase):
         available = organisation_service.offerings_available_to_organisation(
             self.organisation
         )
-        self.assertNotIn(
-            standard, available
-        )  # Permission cannot revive a retired offering.
+        self.assertIn(standard, available)  # Explicit permission retains private setup.
         self.assertNotIn(campaign, available)
         self.assertTrue(standard.allow_discounts)
         self.assertIsNone(standard.initial_period_months)

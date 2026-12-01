@@ -1,7 +1,6 @@
 from django.contrib.auth.models import User
-from django.core.exceptions import ValidationError
 from django.test import TestCase
-from guardian.shortcuts import assign_perm
+from guardian.shortcuts import assign_perm, remove_perm
 
 from peachjam_subs.models import ProductOffering, Subscription
 from peachjam_subs.organisations.services import organisation_service
@@ -23,7 +22,7 @@ class RetiredOfferingTests(TestCase):
         assign_perm("peachjam_subs.can_subscribe", self.user, self.offering)
         assign_perm("peachjam_subs.can_subscribe", self.user, self.alternative)
 
-    def test_removing_one_offering_blocks_individual_and_private_org_selection(self):
+    def test_retirement_blocks_public_selection_but_preserves_private_permissions(self):
         self.assertIn(
             self.offering,
             ProductOffering.product_offerings_available_to_user(self.user),
@@ -41,14 +40,16 @@ class RetiredOfferingTests(TestCase):
             self.alternative,
             ProductOffering.product_offerings_available_to_user(self.user),
         )
+        self.assertIn(
+            self.offering,
+            organisation_service.offerings_available_to_organisation(actor=self.user),
+        )
+
+        remove_perm("peachjam_subs.can_subscribe", self.user, self.offering)
         self.assertNotIn(
             self.offering,
             organisation_service.offerings_available_to_organisation(actor=self.user),
         )
-        with self.assertRaises(ValidationError):
-            organisation_service.ensure_offering_available(
-                None, self.offering, actor=self.user
-            )
 
     def test_cross_product_listing_is_valid_until_last_listing_is_removed(self):
         other = self.alternative.product
