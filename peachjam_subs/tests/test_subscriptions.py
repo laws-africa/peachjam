@@ -743,6 +743,7 @@ class SubscriptionTests(TestCase):
             pricing_plan=non_selectable_plan,
         )
 
+        self.product.selectable_offerings.add(selectable_offering)
         assign_perm("peachjam_subs.can_subscribe", self.user, selectable_offering)
         assign_perm("peachjam_subs.can_subscribe", self.user, non_selectable_offering)
 
@@ -813,6 +814,7 @@ class SubscriptionTests(TestCase):
         )
         product.selectable_offerings.set([selectable_offering])
 
+        self.product.selectable_offerings.add(selectable_offering)
         assign_perm("peachjam_subs.can_subscribe", self.user, selectable_offering)
         assign_perm("peachjam_subs.can_subscribe", self.user, non_selectable_offering)
 
