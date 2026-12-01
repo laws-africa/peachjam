@@ -6385,3 +6385,12 @@ msgstr ""
 
 #~ msgid "You have a paid subscription. Deleting your account will remove your billing information and active subscription access."
 #~ msgstr "Una usajili unaolipishwa. Kufuta akaunti yako kutaondoa taarifa zako za bili na ufikiaji wa usajili unaotumika."
+
+#: templates/peachjam/chat/_chat_permission_denied.html
+msgid "Unlock Ask AI"
+msgstr ""
+
+#: templates/peachjam/chat/_chat_permission_denied.html
+#, python-format
+msgid "Ask AI is available with %(lowest_product)s."
+msgstr ""

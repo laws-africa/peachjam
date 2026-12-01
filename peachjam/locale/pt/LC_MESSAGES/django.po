@@ -6385,3 +6385,12 @@ msgstr ""
 
 #~ msgid "You have a paid subscription. Deleting your account will remove your billing information and active subscription access."
 #~ msgstr "Possui uma assinatura paga. Ao eliminar a sua conta, as suas informações de faturação e o acesso à sua subscrição ativa serão removidos."
+
+#: templates/peachjam/chat/_chat_permission_denied.html
+msgid "Unlock Ask AI"
+msgstr ""
+
+#: templates/peachjam/chat/_chat_permission_denied.html
+#, python-format
+msgid "Ask AI is available with %(lowest_product)s."
+msgstr ""

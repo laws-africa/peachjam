@@ -12,7 +12,11 @@ urlpatterns = [
         StartDocumentChatView.as_view(),
         name="document_chat",
     ),
-    path("api/chats/<str:pk>/stream", DocumentChatView.as_view()),
+    path(
+        "api/chats/<str:pk>/stream",
+        DocumentChatView.as_view(),
+        name="document_chat_stream",
+    ),
     path(
         "api/chats/<str:pk>/messages/<str:message_id>/vote-up",
         VoteChatMessageView.as_view(up=True),

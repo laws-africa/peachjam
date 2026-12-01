@@ -1,5 +1,8 @@
 from datetime import date
+from unittest.mock import patch
+from urllib.parse import parse_qs, urlsplit
 
+from asgiref.sync import async_to_sync
 from django.contrib.auth.models import Permission, User
 from django.test import TestCase
 from django.urls.base import reverse
@@ -149,4 +152,158 @@ class TestStartDocumentChatPermissions(TestCase):
             DocumentChatThread.objects.filter(
                 user=self.user, core_document=document
             ).exists()
+        )
+
+    def test_zero_limit_requires_upgrade_before_starting_chat(self):
+        self.product.document_chat_limit = 0
+        self.product.save()
+        self.activate_subscription(self.user)
+        self.client.force_login(self.user)
+
+        for method in [self.client.get, self.client.post]:
+            response = method(self.chat_url(self.documents[0]))
+            self.assertEqual(403, response.status_code)
+            html = response.json()["message_html"]
+            self.assertIn("Ask AI is available with", html)
+            self.assertIn(self.upgrade_product.name, html)
+            self.assertNotIn("wait until next month", html)
+            self.assertNotIn("0 chats", html)
+            self.assertIn("no-store", response["Cache-Control"])
+        self.assertFalse(self.user.chat_threads.exists())
+
+    def test_anonymous_upgrade_prompt_skips_zero_limit_product(self):
+        self.product.document_chat_limit = 0
+        self.product.save()
+        response = self.client.get(self.chat_url(self.documents[0]))
+        self.assertEqual(403, response.status_code)
+        html = response.json()["message_html"]
+        self.assertIn(self.upgrade_product.name, html)
+        self.assertNotIn(self.product.name, html)
+        self.assertNotIn("Create a free account", html)
+
+    def test_downgrade_blocks_existing_chat_and_direct_stream(self):
+        sub = self.activate_subscription(self.user)
+        self.client.force_login(self.user)
+        response = self.client.post(self.chat_url(self.documents[0]))
+        self.assertEqual(200, response.status_code)
+        thread_id = response.json()["thread_id"]
+
+        free_product = Product.objects.get(pk=2)
+        free_product.document_chat_limit = 0
+        free_product.features.set(self.product.features.all())
+        free_product.save()
+        free_product.reset_permissions()
+        sub.product_offering = ProductOffering.objects.get(pk=2)
+        sub.save()
+
+        for url in [
+            self.chat_url(self.documents[0]),
+            reverse("document_chat_stream", kwargs={"pk": thread_id})
+            + "?id=test&c=Hello",
+        ]:
+            response = self.client.get(url)
+            self.assertEqual(403, response.status_code)
+            self.assertFalse(response.streaming)
+            self.assertIn("Ask AI is available with", response.json()["message_html"])
+        self.assertTrue(DocumentChatThread.objects.filter(pk=thread_id).exists())
+
+    def test_positive_limit_allows_existing_chat_at_monthly_limit(self):
+        self.product.document_chat_limit = 1
+        self.product.save()
+        self.activate_subscription(self.user)
+        self.client.force_login(self.user)
+        thread = DocumentChatThread.objects.create(
+            user=self.user, core_document=self.documents[0]
+        )
+        response = self.client.get(self.chat_url(self.documents[0]))
+        self.assertEqual(200, response.status_code)
+        self.assertEqual(str(thread.pk), response.json()["thread_id"])
+        self.async_client.force_login(self.user)
+        response = async_to_sync(self.async_client.get, force_new_loop=True)(
+            reverse("document_chat_stream", kwargs={"pk": thread.pk})
+            + "?id=test&c=Hello"
+        )
+        self.assertEqual(200, response.status_code)
+        self.assertTrue(response.streaming)
+
+    def test_trial_uses_product_chat_allowance(self):
+        sub = self.activate_subscription(self.user)
+        sub.is_trial = True
+        sub.save()
+        self.client.force_login(self.user)
+        response = self.client.post(self.chat_url(self.documents[0]))
+        self.assertEqual(200, response.status_code)
+
+    def test_unavailable_chat_has_no_broken_upgrade_link(self):
+        self.product.document_chat_limit = 0
+        self.product.save()
+        self.upgrade_product.document_chat_limit = 0
+        self.upgrade_product.save()
+        self.activate_subscription(self.user)
+        self.client.force_login(self.user)
+        response = self.client.get(self.chat_url(self.documents[0]))
+        self.assertEqual(403, response.status_code)
+        self.assertIn("not currently available", response.json()["message_html"])
+
+    def test_denied_chat_links_receive_permission_and_return_destination(self):
+        self.product.document_chat_limit = 0
+        self.product.save()
+        document_url = f"http://testserver{self.documents[0].get_absolute_url()}"
+
+        for authenticated in [False, True]:
+            with self.subTest(authenticated=authenticated):
+                if authenticated:
+                    self.activate_subscription(self.user)
+                    self.client.force_login(self.user)
+                with patch(
+                    "peachjam.auth.AccountAdapter.get_account_url",
+                    return_value="/tracked-account/",
+                ) as hook:
+                    response = self.client.get(
+                        self.chat_url(self.documents[0]),
+                        HTTP_HX_CURRENT_URL=document_url,
+                    )
+                self.assertEqual(403, response.status_code)
+                self.assertIn(
+                    'href="/tracked-account/"', response.json()["message_html"]
+                )
+                subscribe = hook.call_args_list[0]
+                self.assertEqual(subscribe.kwargs["action"], "subscribe")
+                self.assertEqual(
+                    subscribe.kwargs["permission"], "peachjam.add_documentchatthread"
+                )
+                self.assertEqual(
+                    parse_qs(urlsplit(subscribe.args[1]).query)["next"],
+                    [document_url],
+                )
+                if not authenticated:
+                    login = hook.call_args_list[1]
+                    self.assertEqual(login.kwargs["action"], "login")
+                    self.assertEqual(
+                        login.kwargs["permission"], "peachjam.add_documentchatthread"
+                    )
+                    self.assertEqual(
+                        parse_qs(urlsplit(login.args[1]).query)["next"],
+                        ["/tracked-account/"],
+                    )
+
+    def test_monthly_limit_link_uses_upgrade_attribution(self):
+        self.activate_subscription(self.user)
+        self.client.force_login(self.user)
+        for document in self.documents[:2]:
+            DocumentChatThread.objects.create(user=self.user, core_document=document)
+
+        with patch(
+            "peachjam.auth.AccountAdapter.get_account_url",
+            side_effect=lambda request, url, **kwargs: (
+                "/tracked-upgrade/" if kwargs["action"] == "upgrade" else url
+            ),
+        ) as hook:
+            response = self.client.post(self.chat_url(self.documents[2]))
+        self.assertEqual(403, response.status_code)
+        self.assertIn('href="/tracked-upgrade/"', response.json()["message_html"])
+        upgrade = hook.call_args_list[-1]
+        self.assertEqual(upgrade.kwargs["action"], "upgrade")
+        self.assertEqual(
+            upgrade.kwargs["permission"], "peachjam.add_documentchatthread"
         )
