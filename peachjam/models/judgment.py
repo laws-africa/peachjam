@@ -983,7 +983,7 @@ class Judgment(CoreDocument):
         ["blurb", "case_summary", "flynote_raw", "held", "issues", "order"],
     )
     def potentially_generate_summary(self):
-        if self.should_have_summary():
+        if settings.PEACHJAM["SUMMARISE_JUDGMENTS"] and self.should_have_summary():
             generate_judgment_summary(self.pk)
 
     def should_have_summary(self):
