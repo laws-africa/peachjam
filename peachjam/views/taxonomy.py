@@ -39,6 +39,9 @@ class AllowedTaxonomyMixin:
         self.allowed_taxonomies = Taxonomy.get_allowed_taxonomies(
             request.user, root=self.taxonomy
         )
+        # Hidden taxonomies are excluded from the allowed tree.
+        if not self.allowed_taxonomies["tree"]:
+            raise Http404()
         return super().dispatch(request, *args, **kwargs)
 
 

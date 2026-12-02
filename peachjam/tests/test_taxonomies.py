@@ -151,3 +151,34 @@ class TaxonomyTestCase(WebTest):
         )
 
         self.assertEqual(response.status_code, 404)
+
+    def test_hidden_taxonomy_detail_returns_404(self):
+        land = Taxonomy.objects.get(name="Land Rights")
+        land.hidden = True
+        land.save()
+
+        response = self.app.get(land.get_absolute_url(), expect_errors=True)
+
+        self.assertEqual(response.status_code, 404)
+
+    def test_visible_leaf_taxonomy_detail_renders(self):
+        leaf = self.root.add_child(name="Public resources")
+
+        response = self.app.get(leaf.get_absolute_url())
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["first_level_taxonomy"], leaf.name)
+        self.assertTrue(response.context["is_leaf_node"])
+
+    def test_hidden_children_do_not_hide_visible_taxonomy_detail(self):
+        land = Taxonomy.objects.get(name="Land Rights")
+        environment = Taxonomy.objects.get(name="Environment")
+        environment.hidden = True
+        environment.save()
+
+        response = self.app.get(land.get_absolute_url())
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["first_level_taxonomy"], land.name)
+        self.assertTrue(response.context["is_leaf_node"])
+        self.assertNotIn("Environment", response.text)
