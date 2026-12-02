@@ -189,9 +189,13 @@ class LegislationDetailView(SubscriptionRequiredMixin, BaseDocumentDetailView):
         context["timeline"] = self.get_timeline()
         context["friendly_type"] = self.get_friendly_type()
         context["notices"] = self.get_notices()
-        context["child_documents_count"] = self.model.objects.filter(
-            parent_work=self.object.work
-        ).count()
+        context["child_documents_count"] = (
+            self.model.objects.filter(parent_work=self.object.work, published=True)
+            .order_by()
+            .values("work_id")
+            .distinct()
+            .count()
+        )
         return context
 
     def get_notices(self):
