@@ -154,6 +154,42 @@ const build = () => new Promise((resolve, reject) => webpack(config, (error, sta
     await page.setViewport({ width: 1280, height: 900 });
     await page.goto('http://omnibox.test/');
     await page.waitForFunction(() => window.SearchInput);
+    // Request cancellation is a normal result, even for callers outside the UI timer.
+    holdSuggestions = true;
+    const cancelledRequest = page.waitForRequest(request => request.url().includes('/documents/suggest/'));
+    await page.evaluate(() => {
+      window.cancelledController = new AbortController();
+      window.cancelledLoad = window.omniboxSource.load('cancelled', window.cancelledController.signal)
+        .then(items => ({ items }), error => ({ error: error.name }));
+    });
+    await cancelledRequest;
+    await page.evaluate(() => window.cancelledController.abort());
+    assert.deepEqual(await page.evaluate(() => window.cancelledLoad), { items: [] });
+    holdSuggestions = false;
+    await releaseSuggestions();
+    // A response can arrive before its JSON body finishes downloading.
+    assert.deepEqual(await page.evaluate(async () => {
+      const originalFetch = window.fetch;
+      const controller = new AbortController();
+      let readingBody;
+      const bodyStarted = new Promise(resolve => { readingBody = resolve; });
+      window.fetch = async () => ({
+        ok: true,
+        json: () => new Promise((resolve, reject) => {
+          controller.signal.addEventListener('abort', () => reject(controller.signal.reason), { once: true });
+          readingBody();
+        })
+      });
+      try {
+        const pending = window.omniboxSource.load('cancelled body', controller.signal)
+          .then(items => ({ items }), error => ({ error: error.name }));
+        await bodyStarted;
+        controller.abort();
+        return await pending;
+      } finally {
+        window.fetch = originalFetch;
+      }
+    }), { items: [] });
     assert.equal(await page.$eval('dialog', el => el.open), false);
     await page.click('#anchor');
     await page.waitForSelector('#omnibox-history');
@@ -434,6 +470,18 @@ const build = () => new Promise((resolve, reject) => webpack(config, (error, sta
       }, value);
       await setQuery('contrac');
       await page.waitForFunction(() => document.querySelector('#omnibox-suggestions + ul button')?.textContent.includes('contrac law'));
+      assert.equal(await page.evaluate(() => window.omniboxSource.suggestionController), null);
+      // Replacing an in-flight request must keep only the newest suggestions.
+      holdSuggestions = true;
+      const superseded = page.waitForRequest(request => request.url().includes('/documents/suggest/') && new URL(request.url()).searchParams.get('q') === 'superseded');
+      await setQuery('superseded');
+      await superseded;
+      holdSuggestions = false;
+      const replacement = page.waitForResponse(response => response.url().includes('/documents/suggest/') && new URL(response.url()).searchParams.get('q') === 'contrac');
+      await setQuery('contrac');
+      await releaseSuggestions();
+      await (await replacement).text();
+      await page.waitForFunction(() => document.querySelector('#omnibox-suggestions + ul button')?.textContent.includes('contrac law') && !window.omniboxSource.suggestionController);
       await page.evaluate(() => {
         window.previousSuggestion = document.querySelector('#omnibox-suggestions + ul button');
         window.previousSavedSearch = document.querySelector('#omnibox-saved_search');
@@ -473,7 +521,16 @@ const build = () => new Promise((resolve, reject) => webpack(config, (error, sta
       await setQuery('unavailable');
       await page.waitForFunction(() => !document.querySelector('.search-box__results'));
       suggestionsFail = false;
+      holdSuggestions = true;
+      const closingRequest = page.waitForRequest(request => request.url().includes('/documents/suggest/') && new URL(request.url()).searchParams.get('q') === 'closing');
+      await setQuery('closing');
+      await closingRequest;
       await page.keyboard.press('Escape');
+      holdSuggestions = false;
+      await releaseSuggestions();
+      await page.waitForFunction(() => !window.omniboxSource.suggestionController);
+      assert.equal(await page.$eval('dialog', el => el.open), false);
+      assert.deepEqual(await page.evaluate(() => window.omniboxSource.suggestions), []);
     }
     shortcutsFail = true;
     suggestionsFail = true;

@@ -216,6 +216,8 @@ export default class SearchSuggestions {
         if (controller.signal.aborted || !this.active || this.query.trim() !== term) return;
         this.suggestions = [];
         this.changed();
+      } finally {
+        if (this.suggestionController === controller) this.suggestionController = null;
       }
     }, 200);
   }
@@ -247,8 +249,14 @@ export default class SearchSuggestions {
   async load (query, signal) {
     const url = new URL(`${peachJam.config.urlLangPrefix}/search/api/documents/suggest/`, window.location.origin);
     url.searchParams.set('q', query);
-    const response = await fetch(url, { signal });
-    if (signal.aborted) return [];
-    return this.readResponse(response, query);
+    try {
+      const response = await fetch(url, { signal });
+      if (signal.aborted) return [];
+      return await this.readResponse(response, query);
+    } catch (error) {
+      // Typing or closing the search box cancels both the fetch and body read.
+      if (signal.aborted) return [];
+      throw error;
+    }
   }
 }
