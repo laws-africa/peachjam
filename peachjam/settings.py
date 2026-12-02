@@ -206,7 +206,7 @@ PEACHJAM = {
     "EXTRACTOR_API": os.environ.get(
         "EXTRACTOR_API", "https://api.laws.africa/extractor/v1/"
     ),
-    "SUMMARISE_JUDGMENTS": True,
+    "SUMMARISE_JUDGMENTS": os.environ.get("SUMMARISE_JUDGMENTS", "true") == "true",
     # should we use the flynote tree and match flynotes to our database of known flynotes?
     "SUMMARISE_USE_FLYNOTE_TREE": False,
     # should flynote topic navigation and linked flynote UI be shown when the flynote tree is enabled?

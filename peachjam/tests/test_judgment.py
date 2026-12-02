@@ -4,6 +4,7 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 from countries_plus.models import Country
+from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.files.base import ContentFile
 from django.db import IntegrityError
@@ -1149,6 +1150,28 @@ class JudgmentTestCase(TestCase):
                 for call in generate_summary_task.call_args_list
             )
         )
+
+    @patch("peachjam.models.judgment.generate_judgment_summary")
+    def test_content_text_change_does_not_queue_summary_when_disabled(
+        self, generate_summary_task
+    ):
+        judgment = Judgment.objects.create(
+            language=Language.objects.get(pk="en"),
+            court=Court.objects.first(),
+            date=datetime.date(2019, 1, 1),
+            jurisdiction=Country.objects.get(pk="ZA"),
+            case_name="Foo v Bar",
+        )
+        generate_summary_task.reset_mock()
+
+        with self.settings(
+            PEACHJAM={**settings.PEACHJAM, "SUMMARISE_JUDGMENTS": False}
+        ):
+            doc_content = judgment.get_or_create_document_content(True)
+            doc_content.set_source_html("<p>This is the judgment text.</p>")
+            doc_content.save()
+
+        generate_summary_task.assert_not_called()
 
     @patch("peachjam.models.judgment.generate_judgment_summary")
     def test_content_text_change_does_not_trigger_summary_until_anonymised(
