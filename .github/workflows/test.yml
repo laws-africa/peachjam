@@ -143,7 +143,19 @@ jobs:
           DATABASE_URL: postgres://postgres:postgres@postgres:5432/peach-jam
           TEST_RUNNER: xmlrunner.extra.djangotestrunner.XMLTestRunner
         run: |
-          coverage run manage.py test peachjam_subs peachjam_search ${{ matrix.app }} --settings=${{ matrix.app }}.settings
+          # Print test names immediately and dump all Python thread stacks every five minutes.
+          python -u -c '
+          import faulthandler
+          import os
+          import runpy
+
+          faulthandler.dump_traceback_later(300, repeat=True)
+          os.environ["DJANGO_SETTINGS_MODULE"] = "${{ matrix.app }}.settings"
+          from django.conf import settings
+          settings.TEST_OUTPUT_VERBOSE = 2
+          settings.TEST_OUTPUT_DESCRIPTIONS = True
+          runpy.run_module("coverage", run_name="__main__", alter_sys=True)
+          ' run manage.py test peachjam_subs peachjam_search ${{ matrix.app }} --settings=${{ matrix.app }}.settings --verbosity=2
       - name: Generate coverage report
         if: success() || failure()
         run: |
