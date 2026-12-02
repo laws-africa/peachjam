@@ -1,3 +1,4 @@
+import asyncio
 from datetime import date
 from unittest.mock import patch
 from urllib.parse import parse_qs, urlsplit
@@ -22,6 +23,9 @@ class TestStartDocumentChatPermissions(TestCase):
     fixtures = ["tests/users", "tests/countries", "tests/languages", "tests/products"]
 
     def setUp(self):
+        # Langfuse patches asyncio.run with nest_asyncio, which leaves loops open.
+        # Use the standard runner so later async tests cannot reuse a stopped loop.
+        self.enterContext(patch("asyncio.run", asyncio.runners.run))
         self.user = User.objects.get(pk=1)
 
         self.documents = [
@@ -219,12 +223,26 @@ class TestStartDocumentChatPermissions(TestCase):
         self.assertEqual(200, response.status_code)
         self.assertEqual(str(thread.pk), response.json()["thread_id"])
         self.async_client.force_login(self.user)
-        response = async_to_sync(self.async_client.get, force_new_loop=True)(
-            reverse("document_chat_stream", kwargs={"pk": thread.pk})
-            + "?id=test&c=Hello"
-        )
+
+        async def fake_stream(*args, **kwargs):
+            yield "event: done\ndata: {}\n\n"
+
+        async def get_stream():
+            response = await self.async_client.get(
+                reverse("document_chat_stream", kwargs={"pk": thread.pk})
+                + "?id=test&c=Hello"
+            )
+            # Consume and close the response on the loop that created it.
+            content = b"".join([chunk async for chunk in response])
+            return response, content
+
+        with patch("peachjam.views.chat.DocumentChatView.stream", new=fake_stream):
+            response, content = async_to_sync(get_stream, force_new_loop=True)()
+
         self.assertEqual(200, response.status_code)
         self.assertTrue(response.streaming)
+        self.assertTrue(response.closed)
+        self.assertEqual(b"event: done\ndata: {}\n\n", content)
 
     def test_trial_uses_product_chat_allowance(self):
         sub = self.activate_subscription(self.user)
