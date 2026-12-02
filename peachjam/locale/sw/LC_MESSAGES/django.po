@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: 39b2fd8e1f2e7f60a21a2ff40372741a\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-30 15:34+0300\n"
+"POT-Creation-Date: 2026-12-02 14:16+0000\n"
 "PO-Revision-Date: 2026-06-18 11:10\n"
 "Last-Translator: \n"
 "Language-Team: Swahili\n"
@@ -292,7 +292,6 @@ msgid "Generating summaries for %(count)d judgments."
 msgstr "Inazalisha muhtasari wa %(count)d hukumu."
 
 #: admin.py:2121
-#, python-brace-format
 msgid "Generating summary for judgment with ID: {}"
 msgstr "Inazalisha muhtasari wa hukumu kwa kitambulisho: {}"
 
@@ -1510,7 +1509,6 @@ msgid "A flynote cannot be active when any ancestor is deprecated."
 msgstr "Noti ya kuruka haiwezi kuwa hai wakati babu yeyote ameondolewa kwenye huduma."
 
 #: models/flynote.py:201
-#, python-brace-format
 msgid "A sibling flynote already has this name. <a href=\"{}\">Merge this flynote into that one</a> instead."
 msgstr "Flynote ndugu tayari ina jina hili. <a href=\"{}\">Unganisha flynote hii na hiyo</a> badala yake."
 
@@ -2809,6 +2807,7 @@ msgstr "Umetoka nje."
 #: templates/account/password_reset_from_key_done.html:11
 #: templates/account/signup.html:90 templates/account/user_auth.html:49
 #: templates/account/user_auth.html:121 templates/admin/login.html:56
+#: templates/peachjam/chat/_chat_permission_denied.html:12
 #: templates/peachjam/my/_frontpage_anon.html:10
 #: templates/peachjam/restricted_document_detail.html:25
 #: templates/peachjam/saved_document/_anon_modal.html:24
@@ -2994,6 +2993,7 @@ msgid "Create your account by filling in the form below."
 msgstr "Fungua akaunti yako kwa kujaza fomu iliyo hapa chini."
 
 #: templates/account/signup.html:88
+#: templates/peachjam/chat/_chat_permission_denied.html:12
 msgid "Already have an account?"
 msgstr "Je, tayari una akaunti?"
 
@@ -4228,10 +4228,31 @@ msgstr "Tarehe ya mwisho"
 msgid "Recent Cause Lists"
 msgstr "Orodha za Sababu za Hivi Punde"
 
-#: templates/peachjam/chat/_chat_permission_denied.html:5
+#: templates/peachjam/chat/_chat_permission_denied.html:4
+#: templates/peachjam/chat/_chat_permission_denied.html:24
+msgid "Unlock Ask AI"
+msgstr ""
+
+#: templates/peachjam/chat/_chat_permission_denied.html:6
+#: templates/peachjam/chat/_chat_permission_denied.html:26
+#, python-format
+msgid "Ask AI is available with %(lowest_product)s."
+msgstr ""
+
+#: templates/peachjam/chat/_chat_permission_denied.html:10
+#, fuzzy
+#| msgid "Start date"
+msgid "Start"
+msgstr "Tarehe ya kuanza"
+
+#: templates/peachjam/chat/_chat_permission_denied.html:18
 #, python-format
 msgid "You've reached your limit of %(chat_limit)s chats per month. Please upgrade to <a href=\"%(upsell_url)s\">%(lowest_product)s</a> to unlock more chats, or wait until next month."
 msgstr "Umefikia kikomo chako cha %(chat_limit)s gumzo kwa mwezi. Tafadhali boresha hadi <a href=\"%(upsell_url)s\">%(lowest_product)s</a> ili kufungua gumzo zaidi, au subiri hadi mwezi ujao."
+
+#: templates/peachjam/chat/_chat_permission_denied.html:30
+msgid "Upgrade to"
+msgstr ""
 
 #: templates/peachjam/chat/_chat_unavailable_too_large.html:3
 msgid "This document is too large for questions. Please download it instead."
@@ -4417,12 +4438,12 @@ msgid "All unconstitutional provisions"
 msgstr "Masharti yote kinyume na katiba"
 
 #: templates/peachjam/document/provision_detail.html:34
-#: templates/peachjam/layouts/document_detail.html:196 views/legislation.py:924
+#: templates/peachjam/layouts/document_detail.html:196 views/legislation.py:928
 msgid "Citations"
 msgstr "Nukuu"
 
 #: templates/peachjam/document/provision_detail.html:41
-#: views/legislation.py:1039
+#: views/legislation.py:1043
 msgid "Similar provisions"
 msgstr "Masharti yanayofanana"
 
@@ -5388,12 +5409,12 @@ msgid "Show uncommenced provisions for %(title)s"
 msgstr "Onyesha masharti ambayo hayajaanza kutumika kwa %(title)s"
 
 #: templates/peachjam/provision_enrichment/_unconstitutional_provision_detail.html:22
-#: views/legislation.py:686 views/legislation.py:690
+#: views/legislation.py:690 views/legislation.py:694
 msgid "Resolved"
 msgstr "Imetatuliwa"
 
 #: templates/peachjam/provision_enrichment/_unconstitutional_provision_detail.html:24
-#: views/legislation.py:691
+#: views/legislation.py:695
 msgid "Unresolved"
 msgstr "Haijatatuliwa"
 
@@ -6073,7 +6094,6 @@ msgid "Judicial title"
 msgstr ""
 
 #: views/judges.py:740
-#, python-brace-format
 msgid "{} alias records currently share this exact name."
 msgstr ""
 
@@ -6106,27 +6126,22 @@ msgid "Updated judge person"
 msgstr "Hukumu inayohusiana"
 
 #: views/judges.py:987
-#, python-brace-format
 msgid "Moved {} selected aliases to this judge person, refreshed their bench links automatically, and deleted {} now-empty source judge people."
 msgstr ""
 
 #: views/judges.py:1029
-#, python-brace-format
 msgid "Deleted {} aliases"
 msgstr ""
 
 #: views/judges.py:1033
-#, python-brace-format
 msgid "Deleted {} judge people"
 msgstr ""
 
 #: views/judges.py:1039
-#, python-brace-format
 msgid "Cleared {} matched alias links on bench rows"
 msgstr ""
 
 #: views/judges.py:1045
-#, python-brace-format
 msgid "Cleared {} judge person links on bench rows"
 msgstr ""
 
@@ -6181,169 +6196,169 @@ msgid_plural "Cited by %(count)s judgments"
 msgstr[0] "Imenukuliwa na %(count)s hukumu"
 msgstr[1] "Imenukuliwa na hukumu %(count)s"
 
-#: views/legislation.py:219
+#: views/legislation.py:223
 #, python-brace-format
 msgid "This {friendly_type} {action} on {date} by <a href=\"{repealing_uri}\">{repealing_title}</a>."
 msgstr "Hii {friendly_type} {action} tarehe {date} na <a href=\"{repealing_uri}\">{repealing_title}</a>."
 
-#: views/legislation.py:225
+#: views/legislation.py:229
 #, python-format
 msgid "This %(friendly_type)s %(action)s on %(date)s."
 msgstr "Hii %(friendly_type)s %(action)s tarehe %(date)s."
 
-#: views/legislation.py:233
+#: views/legislation.py:237
 #, python-format
 msgid "This %(friendly_type)s was %(verb)s on %(date)s by <a href=\"%(repealing_uri)s\">%(repealing_title)s</a>."
 msgstr "Hii %(friendly_type)s ilikuwa %(verb)s on %(date)s by <a href=\"%(repealing_uri)s\">%(repealing_title)s</a>."
 
-#: views/legislation.py:245
+#: views/legislation.py:249
 #, python-format
 msgid "This %(friendly_type)s %(verb)s on %(date)s."
 msgstr "Hii %(friendly_type)s %(verb)s on %(date)s."
 
-#: views/legislation.py:257
+#: views/legislation.py:261
 #, python-format
 msgid "This %(friendly_type)s will come into force on %(date)s."
 msgstr "Hii %(friendly_type)s itaanza kutumika tarehe %(date)s."
 
-#: views/legislation.py:273
+#: views/legislation.py:277
 #, python-format
 msgid "This %(friendly_type)s has not yet come into force in full. See the Uncommenced provisions tab for more information."
 msgstr "Hii %(friendly_type)s bado haijaanza kutumika kikamilifu. Tazama kichupo cha masharti ambayo Hajaanza kwa maelezo zaidi."
 
-#: views/legislation.py:284
+#: views/legislation.py:288
 #, python-format
 msgid "This %(friendly_type)s has not yet come into force."
 msgstr "Hii %(friendly_type)s bado haijaanza kutumika."
 
-#: views/legislation.py:319
+#: views/legislation.py:323
 #, python-format
 msgid "This is the version of this %(friendly_type)s as it was when it was %(verb)s."
 msgstr "Hili ni toleo la %(friendly_type)s kama ilivyokuwa wakati ilikuwa %(verb)s."
 
-#: views/legislation.py:332
+#: views/legislation.py:336
 #, python-format
 msgid "This is the version of this %(friendly_type)s as it was when it %(verb)s."
 msgstr "Hili ni toleo la %(friendly_type)s kama ilivyokuwa wakati %(verb)s."
 
-#: views/legislation.py:350
+#: views/legislation.py:354
 #, python-format
 msgid "This is the latest version of this %(friendly_type)s."
 msgstr "Hili ni toleo la hivi karibuni la %(friendly_type)s hii."
 
-#: views/legislation.py:366
+#: views/legislation.py:370
 #, python-format
 msgid "This is the version of this %(friendly_type)s as it was from %(date_from)s to %(date_to)s. <a href=\"%(expression_frbr_uri)s\">Read the version as it was when it was %(verb)s</a>."
 msgstr "Hili ni toleo la %(friendly_type)s kama ilivyokuwa kutoka %(date_from)s hadi %(date_to)s. <a href=\"%(expression_frbr_uri)s\">Soma toleo kama lilivyokuwa %(verb)s</a>."
 
-#: views/legislation.py:371
+#: views/legislation.py:375
 #, python-format
 msgid "This is the version of this %(friendly_type)s as it was from %(date_from)s to %(date_to)s. <a href=\"%(expression_frbr_uri)s\">Read the version as it was when it %(verb)s</a>."
 msgstr "Hili ni toleo la %(friendly_type)s kama ilivyokuwa kutoka %(date_from)s hadi %(date_to)s. <a href=\"%(expression_frbr_uri)s\">Soma toleo kama lilivyokuwa wakati %(verb)s</a>."
 
-#: views/legislation.py:376
+#: views/legislation.py:380
 #, python-format
 msgid "This is the version of this %(friendly_type)s as it was from %(date_from)s to %(date_to)s.  <a href=\"%(expression_frbr_uri)s\">Read the latest available version</a>."
 msgstr "Hili ni toleo la %(friendly_type)s kama ilivyokuwa kutoka %(date_from)s hadi %(date_to)s.  <a href=\"%(expression_frbr_uri)s\">Soma toleo jipya zaidi la</a>linalopatikana."
 
-#: views/legislation.py:400
+#: views/legislation.py:404
 msgid "This version is at a future date."
 msgstr "Toleo hili liko katika tarehe ya baadaye."
 
-#: views/legislation.py:467
+#: views/legislation.py:471
 msgid "There are outstanding amendments that have not yet been applied. See the History tab for more information."
 msgstr "Kuna marekebisho ambayo hayajatekelezwa ambayo bado hayajatekelezwa. Tazama kichupo cha Historia kwa habari zaidi."
 
-#: views/legislation.py:519
+#: views/legislation.py:523
 msgid "will be repealed"
 msgstr "itafutwa"
 
-#: views/legislation.py:520
+#: views/legislation.py:524
 msgid "will be revoked"
 msgstr "itatenguliwa"
 
-#: views/legislation.py:521
+#: views/legislation.py:525
 msgid "will be withdrawn"
 msgstr "itaondolewa"
 
-#: views/legislation.py:522
+#: views/legislation.py:526
 msgid "will lapse"
 msgstr "itakoma kutumika"
 
-#: views/legislation.py:523
+#: views/legislation.py:527
 msgid "will expire"
 msgstr "muda wake utaisha"
 
-#: views/legislation.py:524
+#: views/legislation.py:528
 msgid "will be retired"
 msgstr "itaondolewa katika matumizi"
 
-#: views/legislation.py:525
+#: views/legislation.py:529
 msgid "will be replaced"
 msgstr "itabadilishwa"
 
-#: views/legislation.py:526
+#: views/legislation.py:530
 msgid "will be disapplied"
 msgstr "haitatumika tena"
 
-#: views/legislation.py:527
+#: views/legislation.py:531
 #, python-format
 msgid "will be %(verb)s"
 msgstr "itakuwa %(verb)s"
 
-#: views/legislation.py:534
+#: views/legislation.py:538
 msgid "Commences by"
 msgstr "Itaanza kutumika kwa mujibu wa"
 
-#: views/legislation.py:534
+#: views/legislation.py:538
 msgid "Commences"
 msgstr "Itaanza kutumika"
 
-#: views/legislation.py:536
+#: views/legislation.py:540
 msgid "Will be assented to"
 msgstr "Itapata idhini"
 
-#: views/legislation.py:538
+#: views/legislation.py:542
 msgid "Will be consolidated"
 msgstr "Itaunganishwa"
 
-#: views/legislation.py:540
+#: views/legislation.py:544
 #, python-format
 msgid "Will become %(chapter)s"
 msgstr "Itakuwa %(chapter)s"
 
-#: views/legislation.py:552
+#: views/legislation.py:556
 #, python-format
 msgid "Will be published in %(publication)s"
 msgstr "Itachapishwa katika %(publication)s"
 
-#: views/legislation.py:555
+#: views/legislation.py:559
 msgid "Will be published"
 msgstr "Itachapishwa"
 
-#: views/legislation.py:559
+#: views/legislation.py:563
 msgid "Will be revised by"
 msgstr "Itarekebishwa na"
 
-#: views/legislation.py:560
+#: views/legislation.py:564
 msgid "Will be amended by"
 msgstr "Itafanyiwa marekebisho na"
 
-#: views/legislation.py:566
+#: views/legislation.py:570
 #, python-format
 msgid "%(action)s by"
 msgstr "%(action)s na"
 
-#: views/legislation.py:570
+#: views/legislation.py:574
 #, python-format
 msgid "Scheduled: %(description)s"
 msgstr "Imepangwa: %(description)s"
 
-#: views/legislation.py:1037
+#: views/legislation.py:1041
 msgid "document with similar provisions"
 msgstr "hati yenye masharti sawa"
 
-#: views/legislation.py:1038
+#: views/legislation.py:1042
 msgid "documents with similar provisions"
 msgstr "hati zenye masharti sawa"
 
@@ -6385,12 +6400,3 @@ msgstr ""
 
 #~ msgid "You have a paid subscription. Deleting your account will remove your billing information and active subscription access."
 #~ msgstr "Una usajili unaolipishwa. Kufuta akaunti yako kutaondoa taarifa zako za bili na ufikiaji wa usajili unaotumika."
-
-#: templates/peachjam/chat/_chat_permission_denied.html
-msgid "Unlock Ask AI"
-msgstr ""
-
-#: templates/peachjam/chat/_chat_permission_denied.html
-#, python-format
-msgid "Ask AI is available with %(lowest_product)s."
-msgstr ""
