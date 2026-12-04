@@ -178,6 +178,7 @@ class LegislationDetailView(SubscriptionRequiredMixin, BaseDocumentDetailView):
         )
         return {
             "document": self.object,
+            "language_versions": self.object.get_language_versions(),
             "date_versions": all_versions.filter(
                 language=self.object.language
             ).order_by("-date"),
