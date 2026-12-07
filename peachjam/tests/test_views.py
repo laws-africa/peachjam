@@ -23,6 +23,7 @@ from peachjam.account_signals import (
 from peachjam.models import (
     Annotation,
     CaseHistory,
+    CaseHistoryOutcome,
     CoreDocument,
     Court,
     CourtClass,
@@ -970,7 +971,7 @@ class PeachjamViewsTest(TestCase):
             Permission.objects.get(codename="can_view_case_history")
         )
 
-        appeal_allowed = Outcome.objects.create(name="Appeal Allowed")
+        appeal_allowed = CaseHistoryOutcome.objects.get(code="set-aside-on-appeal")
 
         main_case = Judgment.objects.create(
             case_name="Main case",
@@ -992,7 +993,7 @@ class PeachjamViewsTest(TestCase):
         CaseHistory.objects.create(
             judgment_work=appeal_case.work,
             historical_judgment_work=main_case.work,
-            outcome=appeal_allowed,
+            case_history_outcome=appeal_allowed,
         )
 
         response = self.client.get(
@@ -1003,7 +1004,7 @@ class PeachjamViewsTest(TestCase):
         self.assertContains(response, "Case history")
         self.assertContains(response, main_case.title)
         self.assertContains(response, main_case.blurb)
-        self.assertNotContains(response, appeal_allowed.name)
+        self.assertContains(response, appeal_allowed.name)
 
         response = self.client.get(
             reverse("document_case_histories", args=[main_case.expression_frbr_uri[1:]])
@@ -1011,7 +1012,7 @@ class PeachjamViewsTest(TestCase):
         self.assertContains(response, "reviewed by another court")
         self.assertContains(response, "Case history")
         self.assertContains(response, appeal_case.title)
-        self.assertNotContains(response, appeal_allowed.name)
+        self.assertContains(response, appeal_allowed.name)
 
     def test_case_history_hidden_without_linked_histories(self):
         self.user = User.objects.first()

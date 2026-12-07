@@ -76,6 +76,7 @@ from peachjam.models import (
     Book,
     CaseAction,
     CaseHistory,
+    CaseHistoryOutcome,
     CaseNumber,
     CauseList,
     CitationLink,
@@ -2763,6 +2764,12 @@ class CourtRegistryAdmin(BaseAdmin):
 @admin.register(Outcome)
 class OutcomeAdmin(admin.ModelAdmin):
     list_display = ("name",)
+
+
+@admin.register(CaseHistoryOutcome)
+class CaseHistoryOutcomeAdmin(admin.ModelAdmin):
+    list_display = ("name", "code")
+    search_fields = ("name", "code", "description")
 
 
 class UserFollowingInline(admin.TabularInline):

@@ -1105,6 +1105,22 @@ class CaseNumber(models.Model):
         return super().save(*args, **kwargs)
 
 
+class CaseHistoryOutcome(models.Model):
+    code = models.SlugField(_("code"), max_length=64, unique=True)
+    name = models.CharField(
+        _("name"), max_length=1024, null=False, blank=False, unique=True
+    )
+    description = models.TextField(_("description"), blank=True)
+
+    class Meta:
+        ordering = ["name"]
+        verbose_name = _("case history outcome")
+        verbose_name_plural = _("case history outcomes")
+
+    def __str__(self):
+        return self.name
+
+
 class CaseHistory(models.Model):
     judgment_work = models.ForeignKey(
         "peachjam.Work",
@@ -1130,6 +1146,15 @@ class CaseHistory(models.Model):
         blank=True,
         verbose_name=_("outcome"),
     )
+
+    case_history_outcome = models.ForeignKey(
+        CaseHistoryOutcome,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        verbose_name=_("case history outcome"),
+    )
+
     judges = models.ManyToManyField(Judge, verbose_name=_("judges"), blank=True)
     court = models.ForeignKey(
         Court, on_delete=models.PROTECT, null=True, blank=True, verbose_name=_("court")

@@ -32,6 +32,13 @@
   <h5 class="mb-0 card-title">
     <a href="{{ entry.document.get_absolute_url }}">{{ entry.document.title }}</a>
   </h5>
+  {% if entry.case_history_outcomes %}
+    <div class="mt-2">
+      {% for outcome in entry.case_history_outcomes %}
+        <span class="badge rounded-pill bg-primary-subtle text-primary">{{ outcome.name }}</span>
+      {% endfor %}
+    </div>
+  {% endif %}
   <div class="mt-2">{% include 'peachjam/_document_labels.html' with labels=entry.document.labels.all %}</div>
   {% if entry.document.blurb %}<p class="mb-2 mt-2">{{ entry.document.blurb|default_if_none:"" }}</p>{% endif %}
   {% with entry.document.outcomes.all as outcomes %}

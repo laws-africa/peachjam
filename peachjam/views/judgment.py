@@ -758,7 +758,7 @@ class CaseHistoryView(SubscriptionRequiredMixin, DetailView):
             histories = CaseHistory.objects.filter(
                 Q(judgment_work_id__in=work_ids_to_process)
                 | Q(historical_judgment_work_id__in=work_ids_to_process)
-            )
+            ).select_related("case_history_outcome")
 
             for case_history in histories:
                 if case_history.pk in case_histories:
@@ -793,10 +793,17 @@ class CaseHistoryView(SubscriptionRequiredMixin, DetailView):
 
         histories = []
         for case_document in documents_by_work_id.values():
+            outcomes = [
+                case_history.case_history_outcome
+                for case_history in case_histories
+                if case_history.judgment_work_id == case_document.work_id
+                and case_history.case_history_outcome_id
+            ]
             history = {
                 "document": case_document,
                 "date": case_document.date,
                 "is_current": case_document.work_id == document.work_id,
+                "case_history_outcomes": outcomes,
             }
             histories.append(history)
 
