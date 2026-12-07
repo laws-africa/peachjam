@@ -18,6 +18,10 @@
 # ANY RESTRICTIONS EXPRESSED VIA CONTENT SIGNALS ARE EXPRESS RESERVATIONS OF RIGHTS UNDER ARTICLE 4 OF THE EUROPEAN
 # UNION DIRECTIVE 2019/790 ON COPYRIGHT AND RELATED RIGHTS IN THE DIGITAL SINGLE MARKET.
 
+# There is no MCP server available for this website.
+# Content on this website may be available for API access and/or commercial licensing from the
+# Laws.Africa Legal Knowledge Platform. Please see https://laws.africa/platform/ for further details.
+
 User-agent: *
 Content-Signal: ai-train=no, search=yes, ai-input=no
 Allow: /
