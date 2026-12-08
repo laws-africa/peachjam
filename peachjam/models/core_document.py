@@ -796,6 +796,19 @@ class CoreDocument(AttributeHooksMixin, PolymorphicModel):
             pdf, _ = soffice_convert(html_file, "html", "pdf")
             return pdf
 
+    def get_language_versions(self):
+        """Select one published version per language, preferring this date, then the latest."""
+        return (
+            CoreDocument.objects.filter(work_id=self.work_id, published=True)
+            .select_related("language")
+            .order_by(
+                "language_id",
+                models.Case(models.When(date=self.date, then=0), default=1),
+                "-date",
+            )
+            .distinct("language_id")
+        )
+
     def is_most_recent(self):
         """Is this the most recent document for this work?
 

@@ -360,18 +360,21 @@
                               <a class="btn btn-outline-secondary btn-sm dropdown-toggle"
                                  href="#"
                                  role="button"
-                                 id="dropdownMenuLink"
+                                 id="document-language-dropdown"
                                  data-bs-toggle="dropdown"
                                  aria-expanded="false">
                                 {% trans document.language.name %}
                               </a>
-                              <ul class="dropdown-menu" aria-labelledby="dropdownMenuButton1">
+                              <ul class="dropdown-menu" aria-labelledby="document-language-dropdown">
                                 {% for version in language_versions %}
                                   <li>
                                     <a class="dropdown-item {% if version.pk == document.pk %}active{% endif %}"
                                        rel="alternate"
                                        hreflang="{{ version.language.iso }}"
-                                       href="{{ request.scheme }}://{{ request.get_host }}{{ version.get_absolute_url }}">{% trans version.language.name %} ({{ version.language.iso }})</a>
+                                       href="{{ request.scheme }}://{{ request.get_host }}{{ version.get_absolute_url }}">
+                                      {% trans version.language.name %} ({{ version.language.iso }})
+                                      {% if version.date != document.date %}— {{ version.date }}{% endif %}
+                                    </a>
                                   </li>
                                 {% endfor %}
                               </ul>
@@ -512,9 +515,7 @@
                  id="related-tab"
                  role="tabpanel"
                  aria-labelledby="related-tab">
-              <div class="container">
-                {% include 'peachjam/_related_documents.html' %}
-              </div>
+              <div class="container">{% include 'peachjam/_related_documents.html' %}</div>
             </div>
           {% endif %}
         {% endblock %}

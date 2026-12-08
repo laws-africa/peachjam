@@ -540,8 +540,7 @@ class BaseDocumentDetailView(DetailView):
         all_versions = CoreDocument.objects.filter(
             work_frbr_uri=self.object.work_frbr_uri
         )
-        # language versions that match current document date
-        context["language_versions"] = all_versions.filter(date=self.object.date)
+        context["language_versions"] = doc.get_language_versions()
 
         # date versions that match current document language
         context["date_versions"] = all_versions.filter(
