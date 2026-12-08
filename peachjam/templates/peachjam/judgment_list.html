@@ -244,6 +244,7 @@
                         </div>
                       </li>
                     {% endif %}
+                    {% block after-courts %}{% endblock %}
                   </ul>
                   <a class="btn btn-primary mt-auto align-self-start"
                      href="{% url 'court_list' %}"
