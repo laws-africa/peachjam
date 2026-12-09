@@ -66,8 +66,12 @@ class CustomerIO:
         }
 
     def get_saved_document_details(self, saved_doc):
-        details = self.get_document_track_properties(saved_doc.document)
-        details.update(self.get_common_details())
+        details = self.get_common_details()
+        document = saved_doc.document
+        if document is None:
+            details["work_frbr_uri"] = saved_doc.work.frbr_uri
+        else:
+            details.update(self.get_document_track_properties(document))
         return details
 
     def get_user_following_details(self, user_following):
