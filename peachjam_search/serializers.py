@@ -4,7 +4,8 @@ from typing import List, Optional, Type
 
 from django.conf import settings
 from django.utils.html import escape
-from pydantic import BaseModel, ValidationError
+from drf_spectacular.utils import extend_schema_field
+from pydantic import BaseModel, Field, ValidationError
 from rest_framework import serializers
 
 from peachjam.models import CoreDocument
@@ -306,13 +307,38 @@ class PydanticModelField(serializers.Field):
         return dict(value)
 
 
-class PortionSearchRequestSerializer(serializers.Serializer):
+def portion_model_schema(model):
+    """Convert the portion models' nullable fields to OpenAPI 3.0."""
+    schema = model.model_json_schema()
+    definitions = schema.pop("$defs", {})
+    for name, prop in schema["properties"].items():
+        if "anyOf" in prop:
+            value_schema = next(
+                option for option in prop.pop("anyOf") if option.get("type") != "null"
+            )
+            prop = {**prop, **value_schema, "nullable": True}
+        if "$ref" in prop:
+            ref_name = prop.pop("$ref").rsplit("/", 1)[-1]
+            prop = {**definitions[ref_name], **prop}
+        schema["properties"][name] = prop
+    return schema
+
+
+@extend_schema_field(portion_model_schema(PortionSearchFilters))
+class PortionSearchFilterField(PydanticModelField):
+    pass
+
+
+class PortionQuerySerializer(serializers.Serializer):
     text = serializers.CharField(help_text="The text to find matching items for")
     top_k = serializers.IntegerField(
         min_value=1, max_value=100, default=10, help_text="Number of results to return"
     )
-    filters = PydanticModelField(PortionSearchFilters, required=False)
-    pre_filters = PydanticModelField(PortionSearchFilters, required=False)
+    filters = PortionSearchFilterField(PortionSearchFilters, required=False)
+
+
+class PortionSearchRequestSerializer(PortionQuerySerializer):
+    pre_filters = PortionSearchFilterField(PortionSearchFilters, required=False)
 
 
 class PortionContent(BaseModel):
@@ -347,7 +373,7 @@ class PortionMetadata(BaseModel):
     principal: Optional[bool] = None
     blurb: Optional[str] = None
     flynote: Optional[str] = None
-    expression_date: str
+    expression_date: str = Field(json_schema_extra={"format": "date"})
     expression_frbr_uri: str
     public_url: str
     portion_type: PortionType
@@ -364,15 +390,28 @@ class PortionHit(BaseModel):
     score: float
 
 
+@extend_schema_field(portion_model_schema(PortionContent))
+class PortionContentField(PydanticModelField):
+    pass
+
+
+@extend_schema_field(portion_model_schema(PortionMetadata))
+class PortionMetadataField(PydanticModelField):
+    pass
+
+
 class PortionHitSerializer(serializers.Serializer):
-    content = PydanticModelField(PortionContent)
-    metadata = PydanticModelField(PortionMetadata)
+    content = PortionContentField(PortionContent)
+    metadata = PortionMetadataField(PortionMetadata)
     score = serializers.FloatField(
         min_value=0,
         help_text="Opaque relevance score for ranking results (higher is better)",
     )
 
 
-class PortionSearchResponseSerializer(serializers.Serializer):
+class KnowledgeBaseResponseSerializer(serializers.Serializer):
     results = PortionHitSerializer(many=True)
+
+
+class PortionSearchResponseSerializer(KnowledgeBaseResponseSerializer):
     trace_id = serializers.UUIDField(read_only=True)

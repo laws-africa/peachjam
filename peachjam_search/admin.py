@@ -4,7 +4,14 @@ from django.urls import reverse
 from django.utils.html import format_html
 from django.utils.timezone import now
 
-from peachjam_search.models import SearchFeedback
+from peachjam_search.models import KnowledgeBase, SearchFeedback
+
+
+@admin.register(KnowledgeBase)
+class KnowledgeBaseAdmin(admin.ModelAdmin):
+    list_display = ("name", "code", "kind")
+    list_filter = ("kind",)
+    search_fields = ("name", "code")
 
 
 @admin.register(SearchFeedback)

@@ -671,8 +671,9 @@ class PortionSearchDebugView(SearchDebugMixin, View):
         portion_view = PortionSearchView()
         portion_view.request = request
         portion_view.engine = engine
-        portions = portion_view.build_portions(es_response, request)
-        portions = portions[: input_data["top_k"]]
+        portions = portion_view.build_portions(
+            es_response, request, input_data["top_k"]
+        )
 
         return self.render(
             {

@@ -3,13 +3,13 @@
   <div class="card-header d-flex">
     <h5 class="flex-grow-1 m-0">
       {{ n }}.
-      {{ trace.search|default:trace.field_searches }}
+      {{ trace.knowledge_base_code|default:trace.search|default:trace.field_searches }}
       <small class="text-muted">
         <a href="{% url "search:search_trace" pk=trace.pk %}" class="ms-3">{{ trace.pk }}</a>
         {% if trace.kind == 'documents' %}
           <a href="{{ trace.get_search_url }}" target="_blank" class="ms-3">{% trans "Try it" %}<i class="ms-1 bi bi-box-arrow-up-right"></i></a>
         {% endif %}
-        {% if perms.peachjam_search.can_debug_search %}
+        {% if perms.peachjam_search.can_debug_search and trace.kind != 'knowledge_base' %}
           <a href="{{ trace.get_search_debug_url }}" class="ms-3">{% trans "Debug" %}</a>
         {% endif %}
       </small>
@@ -59,7 +59,7 @@
     <tr>
       <th>{% trans "Page" %}</th>
       <td>{{ trace.page }}</td>
-      <th>{% trans "Number of results" %}</th>
+      <th>{{ trace.get_result_count_label }}</th>
       <td>{{ trace.n_results }}</td>
     </tr>
     <tr>

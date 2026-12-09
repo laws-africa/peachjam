@@ -1202,7 +1202,7 @@ class PortionSearchViewTest(TestCase):
     def setUp(self):
         self.request_factory = RequestFactory()
 
-    def build_judgment_portions(self, judgments):
+    def build_judgment_portions(self, judgments, top_k=10):
         response = Response(
             Search(),
             {
@@ -1227,16 +1227,16 @@ class PortionSearchViewTest(TestCase):
         )
         request = self.request_factory.get("/api/v1/search/portions")
         view.request = request
-        return view.build_portions(response, request)
+        return view.build_portions(response, request, top_k)
 
-    def test_judgment_metadata_and_summaries_load_in_one_query(self):
+    def test_judgment_visibility_and_summaries_load_in_bulk(self):
         judgments = list(Judgment.objects.select_related("court").order_by("pk"))
         self.assertGreaterEqual(len(judgments), 2)
         Judgment.objects.filter(pk__in=[j.pk for j in judgments]).update(
             case_summary="Summary text", issues=["An issue"], held=["A finding"]
         )
 
-        with self.assertNumQueries(1):
+        with self.assertNumQueries(2):
             portions = self.build_judgment_portions(judgments)
             results = PortionSearchResponseSerializer({"results": portions}).data[
                 "results"
@@ -1266,18 +1266,29 @@ class PortionSearchViewTest(TestCase):
         self.assertIsNone(result["metadata"]["neutral_citation"])
         self.assertIsNotNone(result["metadata"]["court"])
 
-    def test_missing_judgment_metadata(self):
+    def test_only_selected_judgments_are_hydrated(self):
+        first, second = Judgment.objects.order_by("pk")[:2]
+        with patch.object(PortionSearchView, "load_portion_details") as hydrate:
+            portions = self.build_judgment_portions([first, second], top_k=1)
+
+        self.assertEqual(len(portions), 1)
+        self.assertEqual(
+            portions[0].metadata.expression_frbr_uri, first.expression_frbr_uri
+        )
+        hydrate.assert_called_once_with(portions, {}, {}, [first.expression_frbr_uri])
+
+    def test_stale_hits_for_unpublished_or_missing_judgments_are_omitted(self):
+        published, unpublished = list(Judgment.objects.order_by("pk")[:2])
+        CoreDocument.objects.filter(pk=unpublished.pk).update(published=False)
         judgment = SimpleNamespace(
             expression_frbr_uri="/akn/za/judgment/zasca/2099/999/eng@2099-01-01",
             title="Missing judgment",
         )
-        portions = self.build_judgment_portions([judgment])
-        result = PortionSearchResponseSerializer({"results": portions}).data["results"][
-            0
-        ]
-        self.assertIsNone(result["metadata"]["court"])
-        self.assertIsNone(result["metadata"]["neutral_citation"])
-        self.assertEqual(result["content"]["text"], "")
+        portions = self.build_judgment_portions([judgment, unpublished, published])
+        self.assertEqual(
+            [portion.metadata.expression_frbr_uri for portion in portions],
+            [published.expression_frbr_uri],
+        )
 
     def test_court_metadata_schema(self):
         schema = PortionMetadata.model_json_schema()
@@ -1325,7 +1336,11 @@ class PortionSearchViewTest(TestCase):
                                                         "Foo <mark>bar</mark> baz"
                                                     ]
                                                 },
-                                            }
+                                            },
+                                            {
+                                                "_score": 0.1,
+                                                "_source": {"id": "sec_2"},
+                                            },
                                         ]
                                     }
                                 }
@@ -1341,7 +1356,7 @@ class PortionSearchViewTest(TestCase):
         view.request = request
 
         with patch.object(view, "load_portion_details") as load_portion_details:
-            portions = view.build_portions(es_response, request)
+            portions = view.build_portions(es_response, request, top_k=1)
 
         self.assertEqual(1, len(portions))
         portion = portions[0]
@@ -1363,8 +1378,8 @@ class PortionSearchViewTest(TestCase):
 
         self.assertTrue(load_portion_details.called)
         provisions_to_load = load_portion_details.call_args[0][1]
-        self.assertIn(
-            "sec_1", [pid for ids in provisions_to_load.values() for pid in ids]
+        self.assertEqual(
+            [pid for ids in provisions_to_load.values() for pid in ids], ["sec_1"]
         )
 
     def test_build_portions_falls_back_to_page_inner_hits(self):
@@ -1413,7 +1428,7 @@ class PortionSearchViewTest(TestCase):
         view.request = request
 
         with patch.object(view, "load_portion_details") as load_portion_details:
-            portions = view.build_portions(es_response, request)
+            portions = view.build_portions(es_response, request, top_k=10)
 
         self.assertEqual(1, len(portions))
         portion = portions[0]
@@ -1580,6 +1595,19 @@ class SearchTraceViewTest(TestCase):
         self.assertContains(response, "&quot;intent&quot;")
         self.assertContains(response, "debug_tab=portions")
         self.assertNotContains(response, "Try it")
+        self.assertContains(response, "Matching documents in Elasticsearch")
+
+    def test_portion_and_knowledge_base_traces_label_index_matches(self):
+        self.make_trace(kind=SearchTrace.Kind.PORTIONS, n_results=100)
+        kb_trace = self.make_trace(kind=SearchTrace.Kind.KNOWLEDGE_BASE, n_results=3)
+
+        listing = self.client.get(reverse("search:search_traces"))
+        self.assertContains(listing, "Matching documents in Elasticsearch", count=2)
+
+        detail = self.client.get(
+            reverse("search:search_trace", kwargs={"pk": kb_trace.pk})
+        )
+        self.assertContains(detail, "Matching documents in Elasticsearch")
 
     def test_portion_debug_link_prefills_the_portion_form(self):
         trace = self.make_trace(

@@ -26,6 +26,7 @@ class Command(BaseCommand):
 
         qs = (
             SearchTrace.objects.filter(query_clean__isnull=True)
+            .exclude(kind=SearchTrace.Kind.KNOWLEDGE_BASE)
             .order_by("-created_at")
             .only("pk", "search")
         )
