@@ -18,6 +18,31 @@ class CustomerIOUserDetailsTest(TestCase):
         "documents/sample_documents",
     ]
 
+    @patch("peachjam.signals.get_customerio")
+    @patch("peachjam.customerio.analytics.track")
+    @patch.object(CustomerIO, "enabled", return_value=True)
+    @patch.object(CustomerIO, "update_user_details")
+    def test_bulk_delete_saved_work_without_expression(
+        self, update_user_details, enabled, analytics_track, get_customerio
+    ):
+        user = User.objects.first()
+        work = Work.objects.create(
+            title="Unavailable judgment", frbr_uri="/akn/za/judgment/example/2024/1"
+        )
+        saved_document = SavedDocument.objects.create(user=user, work=work)
+        get_customerio.return_value = CustomerIO()
+
+        saved_documents = SavedDocument.objects.filter(pk=saved_document.pk)
+        saved_documents.delete()
+
+        self.assertFalse(saved_documents.exists())
+        analytics_track.assert_any_call(
+            user.userprofile.tracking_id_str,
+            "Unsaved document",
+            {**CustomerIO().get_common_details(), "work_frbr_uri": work.frbr_uri},
+        )
+        update_user_details.assert_called_once_with(user)
+
     def test_user_details_include_my_lii_counts(self):
         user = User.objects.first()
         saved_document = SavedDocument.objects.create(
