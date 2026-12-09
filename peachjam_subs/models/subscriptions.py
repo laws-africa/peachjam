@@ -744,6 +744,14 @@ class OffboardingFeedback(models.Model):
         TOO_EXPENSIVE = "too-expensive", _("Too expensive")
         NOT_USING_ENOUGH = "not-using-enough", _("Not using it enough")
         MISSING_FEATURE = "missing-feature", _("Missing a feature")
+        MISSING_JUDGMENTS = (
+            "missing-judgments",
+            _("The court judgments I need aren't available"),
+        )
+        MISSING_LEGISLATION = (
+            "missing-legislation",
+            _("The legislation I need isn't available"),
+        )
         TECHNICAL_ISSUE = "technical-issue", _("Technical issue")
         SWITCHING_ALTERNATIVE = (
             "switching-alternative",

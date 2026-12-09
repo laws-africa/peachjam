@@ -412,6 +412,14 @@ msgstr ""
 msgid "Missing a feature"
 msgstr ""
 
+#: models/subscriptions.py:749
+msgid "The court judgments I need aren't available"
+msgstr ""
+
+#: models/subscriptions.py:753
+msgid "The legislation I need isn't available"
+msgstr ""
+
 #: models/subscriptions.py:747
 msgid "Technical issue"
 msgstr ""
