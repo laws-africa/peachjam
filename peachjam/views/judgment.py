@@ -739,9 +739,13 @@ class CaseHistoryView(SubscriptionRequiredMixin, DetailView):
         document = self.get_object()
         case_histories = self.get_connected_case_histories(document.work_id)
         histories = self.get_case_history_entries(document, case_histories)
+        notice_entries = self.get_case_history_notice_entries(
+            document, case_histories, histories
+        )
 
-        context["show_review_notice"] = bool(case_histories)
-
+        context["show_case_history"] = len(histories) > 1
+        context["show_review_notice"] = bool(notice_entries)
+        context["case_history_notice_entries"] = notice_entries
         context["case_histories"] = histories
         return histories
 
@@ -810,6 +814,44 @@ class CaseHistoryView(SubscriptionRequiredMixin, DetailView):
         histories.sort(key=lambda history: history["document"].date, reverse=True)
 
         return histories
+
+    def get_case_history_notice_entries(self, document, case_histories, histories):
+        """Describe only the case-history edges touching the current judgment."""
+        documents_by_work_id = {
+            history["document"].work_id: history["document"] for history in histories
+        }
+        entries = []
+        for case_history in case_histories:
+            outcome = case_history.case_history_outcome
+            if not outcome:
+                continue
+
+            if case_history.judgment_work_id == document.work_id:
+                related_work_id = case_history.historical_judgment_work_id
+                label = outcome.later_judgment_label
+                direction = "earlier"
+            elif case_history.historical_judgment_work_id == document.work_id:
+                related_work_id = case_history.judgment_work_id
+                label = outcome.earlier_judgment_label
+                direction = "later"
+            else:
+                continue
+
+            related_document = documents_by_work_id.get(related_work_id)
+            if not related_document:
+                continue
+            entries.append(
+                {
+                    "case_history": case_history,
+                    "document": related_document,
+                    "direction": direction,
+                    "label": label,
+                    "outcome": outcome,
+                }
+            )
+
+        entries.sort(key=lambda entry: entry["document"].date, reverse=True)
+        return entries
 
     def get_subscription_required_context(self):
         context = {}

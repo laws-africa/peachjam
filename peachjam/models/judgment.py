@@ -1111,6 +1111,10 @@ class CaseHistoryOutcome(models.Model):
         _("name"), max_length=1024, null=False, blank=False, unique=True
     )
     description = models.TextField(_("description"), blank=True)
+    later_judgment_label = models.CharField(_("later judgment label"), max_length=1024)
+    earlier_judgment_label = models.CharField(
+        _("earlier judgment label"), max_length=1024
+    )
 
     class Meta:
         ordering = ["name"]

@@ -996,6 +996,9 @@ class PeachjamViewsTest(TestCase):
             case_history_outcome=appeal_allowed,
         )
 
+        response = self.client.get(main_case.get_absolute_url())
+        self.assertContains(response, 'id="extra-notices"', count=1)
+
         response = self.client.get(
             reverse(
                 "document_case_histories", args=[appeal_case.expression_frbr_uri[1:]]
@@ -1005,14 +1008,149 @@ class PeachjamViewsTest(TestCase):
         self.assertContains(response, main_case.title)
         self.assertContains(response, main_case.blurb)
         self.assertContains(response, appeal_allowed.name)
+        self.assertContains(response, appeal_allowed.later_judgment_label)
 
         response = self.client.get(
             reverse("document_case_histories", args=[main_case.expression_frbr_uri[1:]])
         )
-        self.assertContains(response, "reviewed by another court")
         self.assertContains(response, "Case history")
         self.assertContains(response, appeal_case.title)
         self.assertContains(response, appeal_allowed.name)
+        self.assertContains(response, appeal_allowed.earlier_judgment_label)
+
+    def test_case_history_notice_is_generic_without_subscription_permission(self):
+        main_case = Judgment.objects.create(
+            case_name="Protected main case",
+            jurisdiction=Country.objects.first(),
+            court=Court.objects.first(),
+            date=datetime.date(2025, 1, 1),
+            language=Language.objects.first(),
+        )
+        appeal_case = Judgment.objects.create(
+            case_name="Protected appeal case",
+            jurisdiction=Country.objects.first(),
+            court=Court.objects.first(),
+            date=datetime.date(2025, 2, 2),
+            language=Language.objects.first(),
+        )
+        outcome = CaseHistoryOutcome.objects.get(code="set-aside-on-appeal")
+        CaseHistory.objects.create(
+            judgment_work=appeal_case.work,
+            historical_judgment_work=main_case.work,
+            case_history_outcome=outcome,
+        )
+
+        response = self.client.get(
+            reverse("document_case_histories", args=[main_case.expression_frbr_uri[1:]])
+        )
+
+        self.assertContains(response, "This judgment has case history")
+        self.assertNotContains(response, appeal_case.title)
+        self.assertNotContains(response, outcome.earlier_judgment_label)
+
+    def test_case_history_notice_labels_each_direct_edge(self):
+        self.user = User.objects.first()
+        self.client._login(self.user, "django.contrib.auth.backends.ModelBackend")
+        self.user.user_permissions.add(
+            Permission.objects.get(codename="can_view_case_history")
+        )
+        set_aside = CaseHistoryOutcome.objects.get(code="set-aside-on-appeal")
+        appeal_dismissed = CaseHistoryOutcome.objects.get(code="appeal-dismissed")
+
+        earlier_case = Judgment.objects.create(
+            case_name="Earlier case",
+            jurisdiction=Country.objects.first(),
+            court=Court.objects.first(),
+            date=datetime.date(2024, 1, 1),
+            language=Language.objects.first(),
+        )
+        current_case = Judgment.objects.create(
+            case_name="Current case with several edges",
+            jurisdiction=Country.objects.first(),
+            court=Court.objects.first(),
+            date=datetime.date(2025, 1, 1),
+            language=Language.objects.first(),
+        )
+        later_case = Judgment.objects.create(
+            case_name="Later appeal case",
+            jurisdiction=Country.objects.first(),
+            court=Court.objects.first(),
+            date=datetime.date(2025, 6, 1),
+            language=Language.objects.first(),
+        )
+        later_case_without_outcome = Judgment.objects.create(
+            case_name="Unresolved later case",
+            jurisdiction=Country.objects.first(),
+            court=Court.objects.first(),
+            date=datetime.date(2025, 7, 1),
+            language=Language.objects.first(),
+        )
+        CaseHistory.objects.create(
+            judgment_work=current_case.work,
+            historical_judgment_work=earlier_case.work,
+            case_history_outcome=set_aside,
+        )
+        CaseHistory.objects.create(
+            judgment_work=later_case.work,
+            historical_judgment_work=current_case.work,
+            case_history_outcome=appeal_dismissed,
+        )
+        CaseHistory.objects.create(
+            judgment_work=later_case_without_outcome.work,
+            historical_judgment_work=current_case.work,
+        )
+
+        response = self.client.get(
+            reverse(
+                "document_case_histories", args=[current_case.expression_frbr_uri[1:]]
+            )
+        )
+
+        self.assertContains(response, set_aside.later_judgment_label)
+        self.assertContains(response, appeal_dismissed.earlier_judgment_label)
+        self.assertNotContains(response, "Later proceeding")
+        self.assertContains(response, earlier_case.title)
+        self.assertContains(response, later_case.title)
+        self.assertContains(response, later_case_without_outcome.title)
+        self.assertContains(response, "Showing case history timeline")
+
+    def test_case_history_without_outcome_has_timeline_but_no_notice(self):
+        self.user = User.objects.first()
+        self.client._login(self.user, "django.contrib.auth.backends.ModelBackend")
+        self.user.user_permissions.add(
+            Permission.objects.get(codename="can_view_case_history")
+        )
+        earlier_case = Judgment.objects.create(
+            case_name="Moyo v Republic",
+            jurisdiction=Country.objects.first(),
+            court=Court.objects.first(),
+            date=datetime.date(2024, 1, 1),
+            language=Language.objects.first(),
+        )
+        later_case = Judgment.objects.create(
+            case_name="Republic v Moyo",
+            jurisdiction=Country.objects.first(),
+            court=Court.objects.first(),
+            date=datetime.date(2025, 1, 1),
+            language=Language.objects.first(),
+        )
+        CaseHistory.objects.create(
+            judgment_work=later_case.work,
+            historical_judgment_work=earlier_case.work,
+        )
+
+        response = self.client.get(
+            reverse(
+                "document_case_histories", args=[earlier_case.expression_frbr_uri[1:]]
+            )
+        )
+
+        self.assertNotContains(response, 'class="alert alert-warning"')
+        self.assertNotContains(response, "Earlier proceeding")
+        self.assertNotContains(response, "Later proceeding")
+        self.assertContains(response, 'data-bs-target="#case-history-tab"')
+        self.assertContains(response, earlier_case.title)
+        self.assertContains(response, later_case.title)
 
     def test_case_history_hidden_without_linked_histories(self):
         self.user = User.objects.first()
@@ -1143,17 +1281,20 @@ class PeachjamViewsTest(TestCase):
         self.assertNotContains(response, "Missing linked document case")
 
         response_text = response.content.decode()
+        timeline_text = response_text[
+            response_text.index("Showing case history timeline") :
+        ]
         self.assertLess(
-            response_text.index(grandchild_case.title),
-            response_text.index(child_case.title),
+            timeline_text.index(grandchild_case.title),
+            timeline_text.index(child_case.title),
         )
         self.assertLess(
-            response_text.index(child_case.title),
-            response_text.index(current_case.title),
+            timeline_text.index(child_case.title),
+            timeline_text.index(current_case.title),
         )
         self.assertLess(
-            response_text.index(current_case.title),
-            response_text.index(ancestor_case.title),
+            timeline_text.index(current_case.title),
+            timeline_text.index(ancestor_case.title),
         )
 
     def test_document_source_file(self):
