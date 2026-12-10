@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: 39b2fd8e1f2e7f60a21a2ff40372741a\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-30 15:34+0300\n"
+"POT-Creation-Date: 2026-12-10 10:49+0000\n"
 "PO-Revision-Date: 2026-06-18 11:10\n"
 "Language-Team: Swahili\n"
 "Language: sw_KE\n"
@@ -26,27 +26,81 @@ msgstr "Jaji"
 msgid "Locality"
 msgstr "Eneo"
 
-#: models.py:315
+#: models.py:31
+msgid "Legislation"
+msgstr ""
+
+#: models.py:32
+#, fuzzy
+#| msgid "Judge"
+msgid "Judgments"
+msgstr "Jaji"
+
+#: models.py:36
+msgid "The identifier in the knowledge base retrieval URL."
+msgstr ""
+
+#: models.py:45
+msgid "Enter a two-letter lowercase country code."
+msgstr ""
+
+#: models.py:48
+msgid "Match the FRBR country, including its localities."
+msgstr ""
+
+#: models.py:56
+msgid "Enter a lowercase FRBR place code."
+msgstr ""
+
+#: models.py:63
+msgid "Exact FRBR place codes, separated by commas. For example, za matches the national corpus only."
+msgstr ""
+
+#: models.py:69
+msgid "knowledge base"
+msgstr ""
+
+#: models.py:70
+msgid "knowledge bases"
+msgstr ""
+
+#: models.py:87
+msgid "Enter a country code or at least one place code."
+msgstr ""
+
+#: models.py:99
+msgid "Choose a valid knowledge base kind."
+msgstr ""
+
+#: models.py:265
+msgid "Matching documents in Elasticsearch"
+msgstr ""
+
+#: models.py:266
+msgid "Number of results"
+msgstr "Idadi ya matokeo"
+
+#: models.py:410
 msgid "subscription locked at"
 msgstr ""
 
-#: models.py:318
+#: models.py:413
 msgid "subscription lock expires at"
 msgstr ""
 
-#: models.py:387
+#: models.py:482
 msgid "Search alert limit reached"
 msgstr "Kikomo cha tahadhari ya utafutaji kimefikiwa"
 
-#: models.py:470
+#: models.py:565
 msgid "feedback"
 msgstr "maoni"
 
-#: models.py:472
+#: models.py:567
 msgid "name"
 msgstr "jina"
 
-#: models.py:477
+#: models.py:572
 msgid "email address"
 msgstr "anwani ya baruapepe"
 
@@ -303,10 +357,6 @@ msgstr ""
 msgid "Ordering"
 msgstr "Kuagiza"
 
-#: templates/peachjam_search/_searchtrace_card.html:62
-msgid "Number of results"
-msgstr "Idadi ya matokeo"
-
 #: templates/peachjam_search/_searchtrace_card.html:66
 msgid "Filters"
 msgstr "Vichujio"
@@ -520,14 +570,14 @@ msgid "Search traces"
 msgstr "Tafuta athari"
 
 #: templates/peachjam_search/searchtrace_list.html:33
-msgid "Number of Results"
-msgstr "Idadi ya Matokeo"
+msgid "Results"
+msgstr ""
 
 #: templates/peachjam_search/searchtrace_list.html:35
 msgid "Created At"
 msgstr "Imeundwa Katika"
 
-#: templates/peachjam_search/searchtrace_list.html:51
+#: templates/peachjam_search/searchtrace_list.html:54
 msgid "No search traces found."
 msgstr "Hakuna ufuatiliaji wa utafutaji uliopatikana."
 
@@ -536,9 +586,12 @@ msgstr "Hakuna ufuatiliaji wa utafutaji uliopatikana."
 msgid "Search %(app_name)s"
 msgstr "Tafuta %(app_name)s"
 
-#: views/search.py:755
+#: views/search.py:756
 msgid "Search trace not found"
 msgstr "Ufuatiliaji wa utafutaji haujapatikana"
+
+#~ msgid "Number of Results"
+#~ msgstr "Idadi ya Matokeo"
 
 #~ msgid "We'll email you when new documents are found for your search alerts."
 #~ msgstr "Tutakutumia barua pepe hati mpya zitakapopatikana kwa arifa zako za utafutaji."
