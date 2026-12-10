@@ -131,9 +131,15 @@ class SearchExecutionTest(SimpleTestCase):
             with self.subTest(reasons=reasons):
                 engine, client = self.make_engine(reasons)
 
-                with self.assertRaisesRegex(Exception, "ES query failed"):
-                    engine.execute_search()
+                message = f"ES query failed on {len(reasons)} shard(s)"
+                with self.assertLogs("peachjam_search.engine", level="ERROR") as logs:
+                    with self.assertRaises(Exception) as error:
+                        engine.execute_search()
 
+                self.assertEqual(str(error.exception), message)
+                self.assertEqual(
+                    [record.getMessage() for record in logs.records], [message]
+                )
                 client.search.assert_called_once()
 
     @override_settings(ELASTICSEARCH_FAIL_ON_SHARD_FAILURE=False)

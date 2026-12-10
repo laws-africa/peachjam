@@ -30,7 +30,7 @@
         <tr>
           <th>{% trans "ID" %}</th>
           <th>{% trans "Search" %}</th>
-          <th>{% trans "Number of Results" %}</th>
+          <th>{% trans "Results" %}</th>
           <th>{% trans "Page" %}</th>
           <th>{% trans "Created At" %}</th>
         </tr>
@@ -41,8 +41,11 @@
             <td>
               <a href="{% url 'search:search_trace' pk=trace.id %}">{{ trace.id }}</a>
             </td>
-            <td>{{ trace.search|default:trace.field_searches }}</td>
-            <td>{{ trace.n_results }}</td>
+            <td>{{ trace.knowledge_base_code|default:trace.search|default:trace.field_searches }}</td>
+            <td>
+              {{ trace.n_results }}
+              <div class="small text-muted">{{ trace.get_result_count_label }}</div>
+            </td>
             <td>{{ trace.page }}</td>
             <td>{{ trace.created_at }}</td>
           </tr>

@@ -6,6 +6,7 @@ from pydantic import BaseModel
 
 from peachjam_search.compiler import ElasticsearchSearchCompiler, RetrieverSearch
 from peachjam_search.search_pipeline import (
+    CorpusKind,
     FilterClause,
     QueryAnalyser,
     QueryAnalysis,
@@ -107,9 +108,10 @@ class SearchEngine:
                 # Search.execute() caches responses, including failed shard results.
                 response = self.compiled_search.execute(ignore_cache=True)
         if response._shards.failed:
-            log.error(f"ES query failed: {response._shards.failures}")
+            message = f"ES query failed on {response._shards.failed} shard(s)"
+            log.error(message)
             if settings.ELASTICSEARCH_FAIL_ON_SHARD_FAILURE:
-                raise Exception(f"ES query failed: {response._shards.failures}")
+                raise Exception(message)
         return response
 
     def suggest(self, query: str) -> Any:
@@ -171,10 +173,14 @@ def make_portion_search_query(
     query: str,
     filters: Iterable[PortionSearchFilters] = (),
     mode: Literal["text", "semantic", "hybrid"] = "text",
+    *,
+    page_size: int = SearchQuery.default_page_size,
+    corpus_kind: CorpusKind | None = None,
+    hard_filters: tuple[FilterClause, ...] = (),
 ) -> SearchQuery:
     """Build the regular query used by the portion-search pipeline."""
 
-    hard_filters = tuple(
+    caller_filters = tuple(
         filter_clause
         for portion_filters in filters
         for filter_clause in portion_filters.to_filter_clauses()
@@ -184,14 +190,15 @@ def make_portion_search_query(
         field_queries={},
         mode=mode,
         filters={},
-        hard_filters=hard_filters,
+        hard_filters=hard_filters + caller_filters,
         facets=[],
         page=1,
-        page_size=SearchQuery.default_page_size,
+        page_size=page_size,
         ordering="-score",
         explain=False,
         source=PortionSearchEngine.default_source,
         highlight={},
+        corpus_kind=corpus_kind,
     )
 
 

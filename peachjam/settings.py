@@ -480,7 +480,7 @@ SPECTACULAR_SETTINGS = {
     "TITLE": f"{PEACHJAM['APP_NAME']} API",
     "DESCRIPTION": "Read-only API for this website.",
     "VERSION": "v1",
-    "SCHEMA_PATH_PREFIX_INSERT": "/api",
+    "SCHEMA_PATH_PREFIX_INSERT": "/api/v1",
 }
 
 # Sentry

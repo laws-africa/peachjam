@@ -2,24 +2,32 @@ import json
 from collections import defaultdict
 
 from cobalt.uri import FrbrUri
+from django.core.exceptions import ImproperlyConfigured, ValidationError
 from django.utils.html import strip_tags
+from drf_spectacular.utils import extend_schema
 from elasticsearch_dsl import Search
 from elasticsearch_dsl.query import Bool
 from modeltranslation.utils import get_translation_fields
+from rest_framework.exceptions import NotFound
 from rest_framework.permissions import BasePermission
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from peachjam.models import Judgment
+from peachjam.models import CoreDocument, Judgment
 from peachjam_ml.embeddings import TEXT_INJECTION_SEPARATOR
-from peachjam_search.engine import PortionSearchEngine, make_portion_search_query
-from peachjam_search.models import SearchTrace
-from peachjam_search.search_pipeline import SearchPlanner
+from peachjam_search.engine import (
+    PortionSearchEngine,
+    make_portion_search_query,
+)
+from peachjam_search.models import KnowledgeBase, SearchTrace
+from peachjam_search.search_pipeline import SearchPlanner, SearchQuery
 from peachjam_search.serializers import (
+    KnowledgeBaseResponseSerializer,
     PortionContent,
     PortionCourt,
     PortionHit,
     PortionMetadata,
+    PortionQuerySerializer,
     PortionSearchRequestSerializer,
     PortionSearchResponseSerializer,
     PortionType,
@@ -31,108 +39,121 @@ class PortionSearchPermission(BasePermission):
         return request.user.has_perm("peachjam_search.can_search_portions")
 
 
-class PortionSearchView(APIView):
-    permission_classes = [PortionSearchPermission]
+class KnowledgeBasePermission(BasePermission):
+    def has_permission(self, request, view):
+        return request.user.has_perm("peachjam_search.retrieve_knowledgebase")
+
+
+class PortionSearchBaseView(APIView):
     config_version = "2026-08-03"
     engine = None
 
-    def post(self, request, *args, **kwargs):
-        serializer = PortionSearchRequestSerializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-        input_data = serializer.validated_data
-
-        filters = [
-            input_data[field]
-            for field in ("pre_filters", "filters")
-            if input_data.get(field)
-        ]
-        search_query = make_portion_search_query(input_data["text"], filters)
-        planner = SearchPlanner(semantic_k=input_data["top_k"] * 10)
+    def execute_search(self, search_query, top_k):
+        planner = SearchPlanner(semantic_k=top_k * 10)
         self.engine = PortionSearchEngine(search_query, planner=planner)
+        return self.engine.execute()
 
-        es_response = self.engine.execute()
-        trace = self.save_search_trace(input_data, es_response.hits.total.value)
-
-        portions = self.build_portions(es_response, request)
-        portions = portions[: input_data["top_k"]]
-
-        return Response(
-            PortionSearchResponseSerializer(
-                {"results": portions, "trace_id": trace.id}
-            ).data
+    def get_portion_hits(self, es_response):
+        """Omit stale index hits before hydrating or returning their content."""
+        hits = es_response.hits.hits
+        published = set(
+            CoreDocument.objects.filter(
+                published=True,
+                expression_frbr_uri__in=[
+                    hit._source.expression_frbr_uri for hit in hits
+                ],
+            ).values_list("expression_frbr_uri", flat=True)
         )
+        return (hit for hit in hits if hit._source.expression_frbr_uri in published)
 
-    def save_search_trace(self, input_data, n_results):
-        """Record a portion-search API request for debugging."""
+    def save_search_trace(
+        self, es_response, *, input_data=None, knowledge_base_code=None
+    ):
+        """Save a trace, retaining query inputs only when explicitly supplied."""
 
         def strip_null_bytes(value):
             if isinstance(value, str):
-                return value.replace("\00", " ")
+                return value.replace("\x00", " ")
             if isinstance(value, dict):
                 return {key: strip_null_bytes(child) for key, child in value.items()}
             if isinstance(value, list):
                 return [strip_null_bytes(child) for child in value]
             return value
 
-        trace_filters = {"top_k": input_data["top_k"]}
-        for field in ("pre_filters", "filters"):
-            if input_data.get(field):
-                trace_filters[field] = input_data[field].model_dump(exclude_none=True)
-        trace_filters = strip_null_bytes(trace_filters)
-
-        analysis = getattr(self.engine, "analysis", None)
-        analysis_data = strip_null_bytes(analysis.to_dict()) if analysis else None
-        profile = getattr(getattr(self.engine, "plan", None), "profile", None)
-        profile_name = profile.name if profile else None
-        clean_query = analysis_data.get("clean_query") if analysis_data else None
-        request_id = getattr(self.request, "id", None)
         truncate = SearchTrace.truncate_field_value
+        analysis = getattr(self.engine, "analysis", None)
+        profile = getattr(self.engine.plan, "profile", None)
+        analysis_data = None
+        trace_inputs = {"search": ""}
+        if input_data is not None:
+            trace_filters = {"top_k": input_data["top_k"]}
+            for field in ("pre_filters", "filters"):
+                if input_data.get(field):
+                    trace_filters[field] = input_data[field].model_dump(
+                        exclude_none=True
+                    )
+            trace_filters = strip_null_bytes(trace_filters)
+            analysis_data = strip_null_bytes(analysis.to_dict()) if analysis else None
+            clean_query = analysis_data.get("clean_query") if analysis_data else None
+            trace_inputs = {
+                "search": truncate("search", strip_null_bytes(input_data["text"])),
+                "field_searches": {},
+                "filters": trace_filters,
+                "filters_string": truncate(
+                    "filters_string", json.dumps(trace_filters, sort_keys=True)
+                ),
+                "ip_address": truncate(
+                    "ip_address", self.request.headers.get("x-forwarded-for")
+                ),
+                "user_agent": truncate(
+                    "user_agent", self.request.headers.get("user-agent")
+                ),
+                "query_clean": truncate("query_clean", clean_query),
+                "query_clean_n_words": len(clean_query.split())
+                if clean_query
+                else None,
+                "query_clean_n_chars": len(clean_query) if clean_query else None,
+            }
+        elif analysis:
+            analysis_data = {
+                "intent": analysis.intent,
+                "intent_reason": analysis.intent_reason,
+            }
 
+        request_id = getattr(self.request, "id", None)
         return SearchTrace.objects.create(
-            kind=SearchTrace.Kind.PORTIONS,
-            user=self.request.user if self.request.user.is_authenticated else None,
+            kind=self.trace_kind,
+            knowledge_base_code=knowledge_base_code,
             config_version=self.config_version,
-            request_id=request_id if request_id != "none" else None,
+            user=self.request.user if self.request.user.is_authenticated else None,
+            request_id=truncate(
+                "request_id",
+                strip_null_bytes(request_id)
+                if request_id not in ("", "none")
+                else None,
+            ),
             mode=self.engine.plan.mode,
-            search=truncate("search", strip_null_bytes(input_data["text"])),
-            field_searches={},
-            n_results=n_results,
+            n_results=es_response.hits.total.value,
             page=1,
-            filters=trace_filters,
-            filters_string=truncate(
-                "filters_string", json.dumps(trace_filters, sort_keys=True)
-            ),
             ordering="-score",
-            suggestion=None,
-            ip_address=truncate(
-                "ip_address", self.request.headers.get("x-forwarded-for")
-            ),
-            user_agent=truncate("user_agent", self.request.headers.get("user-agent")),
-            query_clean=truncate("query_clean", clean_query),
-            query_clean_n_words=len(clean_query.split()) if clean_query else None,
-            query_clean_n_chars=len(clean_query) if clean_query else None,
             query_classification=(
-                analysis_data.get("classifier_intent") or analysis_data.get("intent")
-                if analysis_data
-                else None
+                analysis.classifier_intent or analysis.intent if analysis else None
             ),
-            query_classification_confidence=(
-                analysis_data.get("confidence") if analysis_data else None
-            ),
+            query_classification_confidence=analysis.confidence if analysis else None,
             query_analysis=analysis_data,
-            search_profile=profile_name,
+            search_profile=profile.name if profile else None,
+            **trace_inputs,
         )
 
-    def build_portions(self, es_response, request):
+    def build_portions(self, es_response, request, top_k):
         portions = []
         # (expression_frbr_uri, portion_id) tuples we've seen, for deduplication
         seen = set()
         # a list of portion ids to load full text for
         provisions_to_load = defaultdict(list)
         pages_to_load = defaultdict(list)
-        summaries_to_load = []
 
-        for hit in es_response.hits.hits:
+        for hit in self.get_portion_hits(es_response):
             expression_frbr_uri = hit._source.expression_frbr_uri
             frbr_uri = FrbrUri.parse(expression_frbr_uri)
             common_metadata = {
@@ -151,7 +172,6 @@ class PortionSearchView(APIView):
             }
 
             if frbr_uri.doctype == "judgment":
-                summaries_to_load.append(expression_frbr_uri)
                 judgment_metadata = {
                     **common_metadata,
                     # use the source, because a parsed FRBR URI is ambiguous if there is an actor
@@ -278,13 +298,39 @@ class PortionSearchView(APIView):
                     )
                     portions.append(item)
 
-        self.load_portion_details(
-            portions, provisions_to_load, pages_to_load, summaries_to_load
-        )
-
-        # sort by score, higher is better
+        # Select by score before loading any full text or summary metadata.
         portions.sort(key=lambda x: x.score, reverse=True)
+        portions = portions[:top_k]
 
+        # Load judgment summaries by expression URI. For provisions and pages,
+        # intersect the earlier full-text requests with the selected portion IDs.
+        selected_ids = defaultdict(set)
+        summaries_to_load = []
+        for portion in portions:
+            metadata = portion.metadata
+            if metadata.portion_type == PortionType.SUMMARY:
+                summaries_to_load.append(metadata.expression_frbr_uri)
+            else:
+                selected_ids[metadata.expression_frbr_uri].add(metadata.portion_id)
+
+        def selected_details(candidates):
+            details = {}
+            for uri, ids in candidates.items():
+                retained = selected_ids.get(uri.expression_uri(), ())
+                # Response metadata stores IDs as strings, but page lookups can use integers.
+                matched = [
+                    portion_id for portion_id in ids if str(portion_id) in retained
+                ]
+                if matched:
+                    details[uri] = matched
+            return details
+
+        self.load_portion_details(
+            portions,
+            selected_details(provisions_to_load),
+            selected_details(pages_to_load),
+            summaries_to_load,
+        )
         return portions
 
     def clean_text(self, text):
@@ -390,6 +436,7 @@ class PortionSearchView(APIView):
 
         if filters:
             search = search.query(Bool(should=[Bool(filter=f) for f in filters]))
+            search = search[: len(provisions_to_load.keys() | pages_to_load.keys())]
             es_response = search.execute()
 
             # build up a lookup dict
@@ -466,3 +513,73 @@ class PortionSearchView(APIView):
                                 "Held:\n" + "\n".join(f"- {x}" for x in judgment.held)
                             )
                         portion.content.text = "\n\n".join(summary_parts)
+
+
+class PortionSearchView(PortionSearchBaseView):
+    trace_kind = SearchTrace.Kind.PORTIONS
+    permission_classes = [PortionSearchPermission]
+
+    def post(self, request, *args, **kwargs):
+        serializer = PortionSearchRequestSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        input_data = serializer.validated_data
+
+        filters = [
+            input_data[field]
+            for field in ("pre_filters", "filters")
+            if input_data.get(field)
+        ]
+        search_query = make_portion_search_query(input_data["text"], filters)
+        es_response = self.execute_search(search_query, input_data["top_k"])
+        trace = self.save_search_trace(es_response, input_data=input_data)
+
+        portions = self.build_portions(es_response, request, input_data["top_k"])
+
+        return Response(
+            PortionSearchResponseSerializer(
+                {"results": portions, "trace_id": trace.id}
+            ).data
+        )
+
+
+class KnowledgeBaseSearchView(PortionSearchBaseView):
+    trace_kind = SearchTrace.Kind.KNOWLEDGE_BASE
+    permission_classes = [KnowledgeBasePermission]
+
+    @extend_schema(
+        request=PortionQuerySerializer,
+        responses={200: KnowledgeBaseResponseSerializer},
+        summary="Retrieve matching items from a configured knowledge base.",
+    )
+    def post(self, request, code):
+        definition = self.get_definition(code)
+        serializer = PortionQuerySerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        top_k = data["top_k"]
+
+        try:
+            scope_filters = definition.get_scope_filters()
+        except ValidationError:
+            raise ImproperlyConfigured(
+                f"Invalid scope for knowledge base {code}"
+            ) from None
+
+        caller_filters = data.get("filters")
+        query = make_portion_search_query(
+            data["text"],
+            (caller_filters,) if caller_filters is not None else (),
+            page_size=max(SearchQuery.default_page_size, top_k),
+            corpus_kind=definition.kind,
+            hard_filters=scope_filters,
+        )
+        response = self.execute_search(query, top_k)
+        self.save_search_trace(response, knowledge_base_code=definition.code)
+        results = self.build_portions(response, request, top_k)
+        return Response(KnowledgeBaseResponseSerializer({"results": results}).data)
+
+    def get_definition(self, code):
+        try:
+            return KnowledgeBase.objects.get(code=code)
+        except KnowledgeBase.DoesNotExist:
+            raise NotFound() from None

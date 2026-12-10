@@ -8,7 +8,9 @@ from urllib.parse import urlencode
 
 from allauth.account import app_settings
 from django.contrib.auth.models import User
+from django.contrib.postgres.fields import ArrayField
 from django.core.exceptions import ValidationError
+from django.core.validators import RegexValidator
 from django.db import models
 from django.db.models.functions import Lower, Trim
 from django.http import QueryDict
@@ -20,6 +22,90 @@ from peachjam.models.flynote import Flynote
 from peachjam_subs.models import Subscription
 
 log = logging.getLogger(__name__)
+
+
+class KnowledgeBase(models.Model):
+    """A corpus available through the knowledge base retrieval API."""
+
+    class Kind(models.TextChoices):
+        LEGISLATION = "legislation", _("Legislation")
+        JUDGMENTS = "judgments", _("Judgments")
+
+    code = models.SlugField(
+        unique=True,
+        help_text=_("The identifier in the knowledge base retrieval URL."),
+    )
+    name = models.CharField(max_length=255)
+    kind = models.CharField(max_length=20, choices=Kind.choices)
+    country_code = models.CharField(
+        max_length=2,
+        blank=True,
+        validators=[
+            RegexValidator(
+                r"^[a-z]{2}\Z", _("Enter a two-letter lowercase country code.")
+            )
+        ],
+        help_text=_("Match the FRBR country, including its localities."),
+    )
+    place_codes = ArrayField(
+        models.CharField(
+            max_length=100,
+            validators=[
+                RegexValidator(
+                    r"^[a-z]{2}(?:-[a-z0-9]+)*\Z",
+                    _("Enter a lowercase FRBR place code."),
+                )
+            ],
+        ),
+        default=list,
+        blank=True,
+        help_text=_(
+            "Exact FRBR place codes, separated by commas. For example, za matches the national corpus only."
+        ),
+    )
+
+    class Meta:
+        ordering = ("name", "code")
+        verbose_name = _("knowledge base")
+        verbose_name_plural = _("knowledge bases")
+        permissions = [
+            ("retrieve_knowledgebase", "Can use knowledge base retrieval API")
+        ]
+        constraints = [
+            models.CheckConstraint(
+                check=~models.Q(country_code="", place_codes=[]),
+                name="knowledge_base_has_geographic_scope",
+            ),
+        ]
+
+    def __str__(self):
+        return self.name
+
+    def clean(self):
+        super().clean()
+        if not self.country_code and not self.place_codes:
+            raise ValidationError(_("Enter a country code or at least one place code."))
+
+    def get_scope_filters(self):
+        """Build hard filters from the corpus kind and its geographic scope."""
+        from peachjam_search.search_pipeline import FilterClause
+
+        self.clean()
+        doctypes = {
+            self.Kind.LEGISLATION: "act",
+            self.Kind.JUDGMENTS: "judgment",
+        }
+        if self.kind not in doctypes:
+            raise ValidationError({"kind": _("Choose a valid knowledge base kind.")})
+        # corpus_kind guides ranking. This filter restricts which documents can be returned.
+        filters = [FilterClause("frbr_uri_doctype", "term", doctypes[self.kind])]
+        if self.country_code:
+            filters.append(FilterClause("frbr_uri_country", "term", self.country_code))
+        if self.place_codes:
+            filters.append(
+                FilterClause("frbr_uri_place", "terms", tuple(self.place_codes))
+            )
+        return tuple(filters)
 
 
 class SearchTraceQuerySet(models.QuerySet):
@@ -51,6 +137,7 @@ class SearchTrace(models.Model):
         DOCUMENTS = "documents", "Documents"
         PORTIONS = "portions", "Portions"
         FLYNOTES = "flynotes", "Legal topics"
+        KNOWLEDGE_BASE = "knowledge_base", "Knowledge base"
 
     class Status(models.TextChoices):
         COMPLETED = "completed", "Completed"
@@ -78,6 +165,7 @@ class SearchTrace(models.Model):
     ordering = models.CharField(max_length=1024, null=True)
     suggestion = models.CharField(max_length=1024, null=True)
     kind = models.CharField(max_length=20, choices=Kind.choices, default=Kind.DOCUMENTS)
+    knowledge_base_code = models.SlugField(blank=True, null=True, db_index=False)
 
     query_clean = models.CharField(max_length=2048, null=True)
     query_clean_n_words = models.IntegerField(null=True)
@@ -145,6 +233,8 @@ class SearchTrace(models.Model):
 
     def get_search_debug_url(self):
         """Re-build a search debug URL for this trace."""
+        if self.kind == self.Kind.KNOWLEDGE_BASE:
+            return None
         if self.kind == self.Kind.PORTIONS:
             portion_inputs = self.filters or {}
             params = {
@@ -169,6 +259,11 @@ class SearchTrace(models.Model):
             if value:
                 params[f"search__{field}"] = value
         return reverse("search:search_debug") + "?" + urlencode(params, doseq=True)
+
+    def get_result_count_label(self):
+        if self.kind in (self.Kind.PORTIONS, self.Kind.KNOWLEDGE_BASE):
+            return _("Matching documents in Elasticsearch")
+        return _("Number of results")
 
     def get_query_analysis_json(self):
         """Return query analysis formatted for display in the search trace UI."""

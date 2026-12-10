@@ -1,0 +1,40 @@
+{
+  "request": {
+    "text": " public procurement ",
+    "top_k": 15,
+    "filters": {
+      "frbr_place__in": ["aa-au", "ke"],
+      "frbr_doctype": "judgment"
+    }
+  },
+  "response": {
+    "results": [{
+      "content": {"text": "Gated summary text."},
+      "metadata": {
+        "work_frbr_uri": "/akn/aa-au/judgment/ecowascj/2016/52",
+        "frbr_place": "aa-au",
+        "frbr_country": "aa",
+        "frbr_doctype": "judgment",
+        "frbr_subtype": null,
+        "title": "Test judgment",
+        "court": {"name": "ECOWAS Community Court of Justice", "code": "ECOWASCJ"},
+        "neutral_citation": "[2016] ECOWASCJ 52",
+        "repealed": null,
+        "commenced": null,
+        "principal": null,
+        "blurb": null,
+        "flynote": null,
+        "expression_date": "2016-11-09",
+        "expression_frbr_uri": "/akn/aa-au/judgment/ecowascj/2016/52/eng@2016-11-09",
+        "public_url": "http://testserver/akn/aa-au/judgment/ecowascj/2016/52/eng@2016-11-09",
+        "portion_type": "summary",
+        "portion_id": null,
+        "portion_title": null,
+        "portion_parent_ids": null,
+        "portion_parent_titles": null,
+        "portion_public_url": null
+      },
+      "score": 1.0
+    }]
+  }
+}

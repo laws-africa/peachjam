@@ -23,6 +23,22 @@ from peachjam_search.profiles import (
     get_default_search_profile_set,
 )
 
+# used by the search pipeline to indicate what corpus (type of document) is being searched
+CorpusKind = Literal["legislation", "judgments"]
+
+# Map classifier labels to the document families their ranking profiles target.
+# Website searches check the selected document natures, while KB searches check
+# the configured corpus kind. An incompatible intent uses the default profile.
+# Retrieval scope is enforced separately by search filters.
+INTENT_CORPORA = {
+    "act_name": "legislation",
+    "act_number": "legislation",
+    "act_section": "legislation",
+    "case_name": "judgments",
+    "case_number": "judgments",
+    "gazette_number": "gazettes",
+}
+
 
 @dataclass(frozen=True)
 class FilterClause:
@@ -122,6 +138,7 @@ class SearchQuery:
     highlight: dict[str, Any] = field(
         default_factory=lambda: deepcopy(SearchQuery.default_highlight)
     )
+    corpus_kind: CorpusKind | None = None
 
     @property
     def is_advanced(self):
@@ -246,18 +263,12 @@ def get_profile_compatible_natures() -> dict[str, frozenset[str]]:
     """
     from peachjam.models import Gazette, Judgment, Legislation
 
-    legislation_natures = get_model_nature_names(Legislation)
-    judgment_natures = get_model_nature_names(Judgment)
-    gazette_natures = get_model_nature_names(Gazette)
-
-    return {
-        "act_name": legislation_natures,
-        "act_number": legislation_natures,
-        "act_section": legislation_natures,
-        "case_name": judgment_natures,
-        "case_number": judgment_natures,
-        "gazette_number": gazette_natures,
+    natures = {
+        "legislation": get_model_nature_names(Legislation),
+        "judgments": get_model_nature_names(Judgment),
+        "gazettes": get_model_nature_names(Gazette),
     }
+    return {intent: natures[corpus] for intent, corpus in INTENT_CORPORA.items()}
 
 
 def clear_profile_compatible_natures_cache() -> None:
@@ -344,9 +355,17 @@ class QueryAnalyser:
         classifier_intent: str | None,
         intent_reason: str,
     ) -> tuple[str | None, str]:
-        """Use the default profile when the selected nature rejects an intent."""
+        """Use the default profile when the corpus or selected natures reject an intent."""
         if not classifier_intent:
             return None, "unclassified"
+
+        intent_corpus = INTENT_CORPORA.get(classifier_intent)
+        if (
+            search_query.corpus_kind
+            and intent_corpus
+            and (search_query.corpus_kind != intent_corpus)
+        ):
+            return None, "corpus_incompatible"
 
         selected_natures = search_query.filters.get("nature", [])
         if isinstance(selected_natures, str):

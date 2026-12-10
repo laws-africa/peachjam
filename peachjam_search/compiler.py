@@ -765,9 +765,10 @@ class ElasticsearchSearchCompiler:
         """
         response = self.build_search().execute()
         if response._shards.failed:
-            log.error(f"ES query failed: {response._shards.failures}")
+            message = f"ES query failed on {response._shards.failed} shard(s)"
+            log.error(message)
             if settings.ELASTICSEARCH_FAIL_ON_SHARD_FAILURE:
-                raise Exception(f"ES query failed: {response._shards.failures}")
+                raise Exception(message)
         return response
 
     def get_debug_inputs(self) -> dict[str, Any]:
