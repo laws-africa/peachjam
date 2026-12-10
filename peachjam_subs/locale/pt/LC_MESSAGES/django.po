@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: 39b2fd8e1f2e7f60a21a2ff40372741a\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-30 15:34+0300\n"
+"POT-Creation-Date: 2026-12-10 10:49+0000\n"
 "PO-Revision-Date: 2026-05-25 09:32\n"
 "Last-Translator: \n"
 "Language-Team: Portuguese\n"
@@ -420,43 +420,43 @@ msgstr ""
 msgid "The legislation I need isn't available"
 msgstr ""
 
-#: models/subscriptions.py:747
+#: models/subscriptions.py:755
 msgid "Technical issue"
 msgstr ""
 
-#: models/subscriptions.py:750
+#: models/subscriptions.py:758
 msgid "Switching to an alternative"
 msgstr ""
 
-#: models/subscriptions.py:752
+#: models/subscriptions.py:760
 msgid "Temporary need"
 msgstr ""
 
-#: models/subscriptions.py:753
+#: models/subscriptions.py:761
 msgid "Other"
 msgstr ""
 
-#: models/subscriptions.py:832
+#: models/subscriptions.py:840
 msgid "Default product offering"
 msgstr "Oferta de produto standard"
 
-#: models/subscriptions.py:837
+#: models/subscriptions.py:845
 msgid "These products are highlighted in the product listing."
 msgstr "Estes produtos são destacados na lista de produtos."
 
-#: models/subscriptions.py:845
+#: models/subscriptions.py:853
 msgid "Trial product offering"
 msgstr "Oferta de produto de teste"
 
-#: models/subscriptions.py:846
+#: models/subscriptions.py:854
 msgid "If set, this product offering is used for trials."
 msgstr "Se definido, esta oferta de produto será utilizada para testes."
 
-#: models/subscriptions.py:850
+#: models/subscriptions.py:858
 msgid "Trial duration (days)"
 msgstr "Duração do teste (dias)"
 
-#: models/subscriptions.py:851
+#: models/subscriptions.py:859
 msgid "Number of days for the trial period."
 msgstr "Número de dias para o período de teste."
 
