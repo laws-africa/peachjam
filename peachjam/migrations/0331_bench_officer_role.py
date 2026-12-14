@@ -7,9 +7,17 @@ class Migration(migrations.Migration):
     ]
 
     operations = [
+        migrations.AlterModelOptions(
+            name="judgeperson",
+            options={
+                "ordering": ("last_name", "first_name", "pk"),
+                "verbose_name": "presiding officer",
+                "verbose_name_plural": "presiding officers",
+            },
+        ),
         migrations.AddField(
-            model_name="judgeperson",
-            name="designation",
+            model_name="bench",
+            name="officer_role",
             field=models.CharField(
                 blank=True,
                 choices=[
@@ -18,7 +26,7 @@ class Migration(migrations.Migration):
                     ("presiding_member", "Presiding Member"),
                 ],
                 max_length=32,
-                verbose_name="official designation",
+                verbose_name="officer role",
             ),
         ),
     ]
