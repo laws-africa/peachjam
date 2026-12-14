@@ -8,10 +8,6 @@
         <strong>{{ judge_person.last_name }}</strong>
         {% if judge_person.first_name %}{{ judge_person.first_name }}{% endif %}
       </h1>
-      {% if judge_person.designation %}<p>{{ judge_person.get_designation_display }}</p>{% endif %}
-      {% with description=judge_person.public_description %}
-        {% if description %}<p class="text-muted">{{ description }}</p>{% endif %}
-      {% endwith %}
       {% if judge_leading_court %}
         <p>
           {% trans "Most judgments from:" %} <strong>{{ judge_leading_court.judgment__court__name }}</strong>

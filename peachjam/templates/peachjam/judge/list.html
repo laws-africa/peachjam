@@ -1,7 +1,7 @@
 {% extends "peachjam/layouts/main.html" %}
 {% load humanize i18n %}
 {% block title %}
-  {% trans "Judges" %}
+  {% trans "Presiding officers" %}
 {% endblock %}
 {% block page-content %}
   <div class="container pb-5">
@@ -13,24 +13,24 @@
         <li class="breadcrumb-item">
           <a href="{% url 'judgment_list' %}">{% trans "Judgments" %}</a>
         </li>
-        <li class="breadcrumb-item active" aria-current="page">{% trans "Judges" %}</li>
+        <li class="breadcrumb-item active" aria-current="page">{% trans "Presiding officers" %}</li>
       </ol>
     </nav>
     <div>
       <div class="mb-4">
-        <h1 id="main-page-heading" class="mb-1">{% trans "Judges" %}</h1>
+        <h1 id="main-page-heading" class="mb-1">{% trans "Presiding officers" %}</h1>
         <p class="text-muted mb-0">
-          {% blocktrans count count=judge_count with formatted_count=judge_count|intcomma %}Browse {{ formatted_count }} judge.{% plural %}Browse {{ formatted_count }} judges.{% endblocktrans %}
+          {% blocktrans count count=judge_count with formatted_count=judge_count|intcomma %}Browse {{ formatted_count }} presiding officer.{% plural %}Browse {{ formatted_count }} presiding officers.{% endblocktrans %}
         </p>
       </div>
       <form method="get"
             id="judge-list-search-form"
             role="search"
-            aria-label="{% trans 'Search judges' %}"
+            aria-label="{% trans 'Search presiding officers' %}"
             class="mb-3">
         <div class="row g-2 align-items-end">
           <div class="col-md">
-            <label for="judge-search" class="form-label mb-1">{% trans "Search judges" %}</label>
+            <label for="judge-search" class="form-label mb-1">{% trans "Search presiding officers" %}</label>
             <input id="judge-search"
                    class="form-control"
                    type="search"
@@ -73,14 +73,14 @@
           <div id="judge-list-results"
                class="col-lg-9"
                role="region"
-               aria-label="{% trans 'Judge directory' %}"
+               aria-label="{% trans 'Presiding officer directory' %}"
                aria-live="polite">
             {% if grouped_judges %}
               <div class="table-responsive">
                 <table class="table">
                   <thead>
                     <tr>
-                      <th scope="col" class="cell-title">{% trans "Judge" %}</th>
+                      <th scope="col" class="cell-title">{% trans "Presiding officer" %}</th>
                       <th scope="col" class="d-none d-md-table-cell text-end text-nowrap">{% trans "Judgment years" %}</th>
                       <th scope="col" class="d-none d-md-table-cell text-end">{% trans "Judgments" %}</th>
                     </tr>
@@ -102,7 +102,6 @@
                                 <a href="{{ judge.get_absolute_url }}"><strong>{{ judge.last_name }}</strong>
                                   {% if judge.first_name %}{{ judge.first_name }}{% endif %}
                                 </a>
-                                {% if judge.designation %}<div class="small">{{ judge.get_designation_display }}</div>{% endif %}
                                 {% if judge.court_names %}
                                   <div class="text-muted small">
                                     {{ judge.court_names|join:", " }}
@@ -146,7 +145,7 @@
               {% endif %}
             {% else %}
               <div class="text-center py-5">
-                <p class="text-muted mb-0">{% trans "No matching judges found." %}</p>
+                <p class="text-muted mb-0">{% trans "No matching presiding officers found." %}</p>
                 {% if q or selected_judge_titles or selected_judge_courts or selected_flynote_topics or selected_judge_years %}
                   <a class="btn btn-outline-secondary btn-sm mt-3"
                      href="{% url 'judges' %}">{% trans "Clear all filters" %}</a>

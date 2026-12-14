@@ -83,9 +83,21 @@
                   <h2 class="h5 mb-2">
                     <a class="stretched-link text-decoration-none"
                        href="{% if show_canonical_judges %}{% url 'judges' %}{% else %}{% url 'court' 'all' %}#facets{% endif %}"
-                       data-key-link="judges">{% trans "Judges" %}</a>
+                       data-key-link="judges">
+                      {% if show_canonical_judges %}
+                        {% trans "Presiding officers" %}
+                      {% else %}
+                        {% trans "Judges" %}
+                      {% endif %}
+                    </a>
                   </h2>
-                  <p class="card-text opacity-75 mb-0">{% trans "Browse judges and their decisions." %}</p>
+                  <p class="card-text opacity-75 mb-0">
+                    {% if show_canonical_judges %}
+                      {% trans "Browse presiding officers and their decisions." %}
+                    {% else %}
+                      {% trans "Browse judges and their decisions." %}
+                    {% endif %}
+                  </p>
                 </div>
               </div>
             </div>
@@ -187,12 +199,8 @@
             <div class="card h-100">
               <div class="card-body d-flex flex-column">
                 <div class="d-flex flex-column flex-grow-1">
-                  <h3 id="court-hierarchy-heading" class="mb-4">
-                    {% trans "Courts" %}
-                  </h3>
-                  <p class="lead text-muted">
-                    {% trans "Browse judgments by court or level of court." %}
-                  </p>
+                  <h3 id="court-hierarchy-heading" class="mb-4">{% trans "Courts" %}</h3>
+                  <p class="lead text-muted">{% trans "Browse judgments by court or level of court." %}</p>
                   <ul class="list-unstyled mb-4">
                     {% for court_class in court_classes %}
                       <li class="mb-2">

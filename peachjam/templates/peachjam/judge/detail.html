@@ -15,7 +15,7 @@
           <a href="{% url 'judgment_list' %}">{% trans "Judgments" %}</a>
         </li>
         <li class="breadcrumb-item">
-          <a href="{% url 'judges' %}">{% trans "Judges" %}</a>
+          <a href="{% url 'judges' %}">{% trans "Presiding officers" %}</a>
         </li>
         <li class="breadcrumb-item active" aria-current="page">
           {{ judge_person.last_name }}
@@ -28,7 +28,7 @@
   <div class="container pb-5">
     <div class="mb-3">
       <h2 id="judge-judgments-heading" class="h3 mb-1">{% trans "Judgments" %}</h2>
-      <p class="text-muted mb-0">{% trans "Search and filter this judge's judgments." %}</p>
+      <p class="text-muted mb-0">{% trans "Search and filter this officer's judgments." %}</p>
     </div>
     {% include "peachjam/_document_table_form.html" %}
   </div>

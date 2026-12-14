@@ -1573,11 +1573,24 @@ class BenchInlineForm(forms.ModelForm):
         ):
             self.add_error(
                 "judge_person",
-                gettext_lazy("Selected canonical judge does not own the chosen alias."),
+                gettext_lazy(
+                    "The selected presiding officer does not own the chosen alias."
+                ),
             )
 
         if matched_alias and not judge_person:
             cleaned_data["judge_person"] = matched_alias.judge_person
+
+        if cleaned_data.get("officer_role") and not (
+            cleaned_data.get("judge_person")
+            or cleaned_data.get("extracted_name", "").strip()
+            or cleaned_data.get("judge")
+            or self.instance.judge_id
+        ):
+            self.add_error(
+                "judge_person",
+                gettext_lazy("Select a presiding officer or enter a name."),
+            )
 
         return cleaned_data
 
@@ -1616,6 +1629,8 @@ class BenchInlineForm(forms.ModelForm):
             judge_name = (
                 matched_alias.name if matched_alias is not None else extracted_name
             )
+            if not judge_name and instance.judge_person_id:
+                judge_name = instance.judge_person.full_name
             if judge_name:
                 instance.judge, _ = Judge.objects.get_or_create(name=judge_name)
 
@@ -1630,18 +1645,18 @@ class BenchInlineForm(forms.ModelForm):
         fields = "__all__"
         labels = {
             "extracted_name": gettext_lazy("Extracted name"),
-            "matched_alias": gettext_lazy("Judge title"),
-            "judge_person": gettext_lazy("Judge"),
+            "matched_alias": gettext_lazy("Title on judgment"),
+            "judge_person": gettext_lazy("Presiding officer"),
         }
         help_texts = {
             "extracted_name": gettext_lazy(
-                "Exact judge name as it appeared in the uploaded judgment."
+                "Exact name as it appeared in the uploaded judgment."
             ),
             "matched_alias": gettext_lazy(
-                "Judge alias or display title to use for this judgment."
+                "Name and title as recorded in this judgment."
             ),
             "judge_person": gettext_lazy(
-                "Canonical judge identity used for aggregation and future judge pages."
+                "Select the person this judgment should appear under."
             ),
         }
 
@@ -1652,13 +1667,14 @@ class BenchInline(admin.TabularInline):
     model = Bench
     extra = 3
     fields = (
+        "officer_role",
         "extracted_name",
         "matched_alias",
         "judge_person_suggestion",
         "judge_person",
     )
-    verbose_name = gettext_lazy("judge")
-    verbose_name_plural = gettext_lazy("judges")
+    verbose_name = gettext_lazy("presiding officer")
+    verbose_name_plural = gettext_lazy("presiding officers")
 
     def get_formset(self, request, obj=None, **kwargs):
         return super().get_formset(
@@ -2905,6 +2921,7 @@ class CanonicalJudgeIdentityAdminMixin:
 
 @admin.register(JudgePerson)
 class JudgePersonAdmin(CanonicalJudgeIdentityAdminMixin, admin.ModelAdmin):
+    exclude = ("description",)
     list_display = ("first_name", "last_name", "slug")
     search_fields = ("first_name", "last_name", "aliases__name")
     inlines = [JudgeAliasInline]

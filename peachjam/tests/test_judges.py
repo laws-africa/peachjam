@@ -280,12 +280,43 @@ class BenchInlineFormTests(TestCase):
             name="Abban, J.A.",
         )
 
-    def test_form_uses_greg_labels_for_bench_fields(self):
+    def test_form_labels_presiding_officer_fields(self):
         form = BenchInlineForm(instance=Bench(judgment=self.judgment))
 
         self.assertEqual("Extracted name", form.fields["extracted_name"].label)
-        self.assertEqual("Judge title", form.fields["matched_alias"].label)
-        self.assertEqual("Judge", form.fields["judge_person"].label)
+        self.assertEqual("Title on judgment", form.fields["matched_alias"].label)
+        self.assertEqual("Presiding officer", form.fields["judge_person"].label)
+        self.assertEqual("Officer role", form.fields["officer_role"].label)
+        self.assertFalse(form.fields["officer_role"].required)
+
+    def test_form_saves_officer_role_with_selected_person(self):
+        form = BenchInlineForm(
+            data={
+                "judgment": self.judgment.pk,
+                "officer_role": Bench.OfficerRole.REGIONAL_MAGISTRATE,
+                "judge_person": self.judge_person.pk,
+            },
+            instance=Bench(judgment=self.judgment),
+        )
+
+        self.assertTrue(form.is_valid(), form.errors)
+        bench = form.save()
+        bench.refresh_from_db()
+        self.assertEqual(bench.judge_person, self.judge_person)
+        self.assertEqual(bench.judge.name, self.judge_person.full_name)
+        self.assertEqual(bench.officer_role, Bench.OfficerRole.REGIONAL_MAGISTRATE)
+
+    def test_form_requires_an_officer_name_when_role_is_selected(self):
+        form = BenchInlineForm(
+            data={
+                "judgment": self.judgment.pk,
+                "officer_role": Bench.OfficerRole.REGIONAL_MAGISTRATE,
+            },
+            instance=Bench(judgment=self.judgment),
+        )
+
+        self.assertFalse(form.is_valid())
+        self.assertIn("judge_person", form.errors)
 
     def test_extracted_name_is_readonly_when_prefilled(self):
         form = BenchInlineForm(
@@ -760,7 +791,7 @@ class CanonicalJudgeIdentityPublicPageTests(TestCase):
         response = self.client.get(reverse("judges"))
 
         self.assertEqual(200, response.status_code)
-        self.assertContains(response, "Judges")
+        self.assertContains(response, "Presiding officers")
         self.assertContains(
             response,
             self.judge_name_markup(self.judge_person),
@@ -1591,24 +1622,27 @@ class CanonicalJudgeIdentityPublicPageTests(TestCase):
         self.assertContains(response, 'id="judge-courts-heading"', count=1)
 
     @override_settings(PEACHJAM=CANONICAL_JUDGE_IDENTITY_SETTINGS)
-    def test_public_profile_hides_backfill_note_and_empty_citations(self):
-        self.judge_person.designation = JudgePerson.Designation.PRESIDING_MEMBER
+    def test_public_profile_hides_descriptions_and_empty_citations(self):
+        Bench.objects.filter(judge_person=self.judge_person).update(
+            officer_role=Bench.OfficerRole.PRESIDING_MEMBER
+        )
         self.judge_person.description = (
             "PROVISIONAL — printed-name identity created for LawLibrary judge review. "
             "Review the source judgments before confirming identity."
         )
-        self.judge_person.save(update_fields=["designation", "description"])
+        self.judge_person.save(update_fields=["description"])
 
         response = self.client.get(self.judge_person.get_absolute_url())
 
-        self.assertContains(response, "Presiding Member")
+        self.assertNotContains(response, "Presiding Member")
+        self.assertContains(response, "Most recent title")
         self.assertNotContains(response, "PROVISIONAL")
         self.assertNotContains(response, 'id="judge-citations-heading"')
-        self.assertContains(self.client.get(reverse("judges")), "Presiding Member")
+        self.assertContains(self.client.get(reverse("judges")), "Presiding officers")
 
         self.judge_person.description = "A public biography."
         self.judge_person.save(update_fields=["description"])
-        self.assertContains(
+        self.assertNotContains(
             self.client.get(self.judge_person.get_absolute_url()), "A public biography."
         )
 

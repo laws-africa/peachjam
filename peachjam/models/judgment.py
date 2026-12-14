@@ -81,21 +81,10 @@ class Judge(models.Model):
 
 
 class JudgePerson(models.Model):
-    class Designation(models.TextChoices):
-        JUDGE = "judge", _("Judge")
-        REGIONAL_MAGISTRATE = "regional_magistrate", _("Regional Magistrate")
-        PRESIDING_MEMBER = "presiding_member", _("Presiding Member")
-
-    model_label = _("Judge")
-    model_label_plural = _("Judges")
+    model_label = _("Presiding officer")
+    model_label_plural = _("Presiding officers")
     first_name = models.CharField(_("first name"), max_length=1024, blank=True)
     last_name = models.CharField(_("last name"), max_length=1024)
-    designation = models.CharField(
-        _("official designation"),
-        max_length=32,
-        blank=True,
-        choices=Designation.choices,
-    )
     slug = models.SlugField(
         _("slug"), max_length=255, null=False, blank=True, unique=True
     )
@@ -109,8 +98,8 @@ class JudgePerson(models.Model):
                 name="unique_judge_person_name",
             )
         ]
-        verbose_name = _("judge")
-        verbose_name_plural = _("judges")
+        verbose_name = _("presiding officer")
+        verbose_name_plural = _("presiding officers")
 
     def __str__(self):
         return self.full_name
@@ -118,14 +107,6 @@ class JudgePerson(models.Model):
     @property
     def full_name(self):
         return " ".join(part for part in (self.first_name, self.last_name) if part)
-
-    @property
-    def public_description(self):
-        if self.description.lstrip().startswith(
-            "PROVISIONAL — printed-name identity created for LawLibrary judge review."
-        ):
-            return ""
-        return self.description
 
     @staticmethod
     def canonical_identity_enabled():
@@ -480,6 +461,11 @@ class CourtRegistry(models.Model):
 class Bench(models.Model):
     # Bench is a real through model because it preserves judge order and stores
     # canonical judge identity links for each source-level judge entry.
+    class OfficerRole(models.TextChoices):
+        JUDGE = "judge", _("Judge")
+        REGIONAL_MAGISTRATE = "regional_magistrate", _("Regional Magistrate")
+        PRESIDING_MEMBER = "presiding_member", _("Presiding Member")
+
     judgment = models.ForeignKey(
         "Judgment",
         related_name="bench",
@@ -504,6 +490,12 @@ class Bench(models.Model):
         related_name="bench_entries",
         verbose_name=_("matched alias"),
         help_text=_("Alias that matched the legacy judge name to the canonical judge."),
+    )
+    officer_role = models.CharField(
+        _("officer role"),
+        max_length=32,
+        blank=True,
+        choices=OfficerRole.choices,
     )
     extracted_name = models.CharField(
         _("extracted name"),
