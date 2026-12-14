@@ -1591,6 +1591,28 @@ class CanonicalJudgeIdentityPublicPageTests(TestCase):
         self.assertContains(response, 'id="judge-courts-heading"', count=1)
 
     @override_settings(PEACHJAM=CANONICAL_JUDGE_IDENTITY_SETTINGS)
+    def test_public_profile_hides_backfill_note_and_empty_citations(self):
+        self.judge_person.designation = JudgePerson.Designation.PRESIDING_MEMBER
+        self.judge_person.description = (
+            "PROVISIONAL — printed-name identity created for LawLibrary judge review. "
+            "Review the source judgments before confirming identity."
+        )
+        self.judge_person.save(update_fields=["designation", "description"])
+
+        response = self.client.get(self.judge_person.get_absolute_url())
+
+        self.assertContains(response, "Presiding Member")
+        self.assertNotContains(response, "PROVISIONAL")
+        self.assertNotContains(response, 'id="judge-citations-heading"')
+        self.assertContains(self.client.get(reverse("judges")), "Presiding Member")
+
+        self.judge_person.description = "A public biography."
+        self.judge_person.save(update_fields=["description"])
+        self.assertContains(
+            self.client.get(self.judge_person.get_absolute_url()), "A public biography."
+        )
+
+    @override_settings(PEACHJAM=CANONICAL_JUDGE_IDENTITY_SETTINGS)
     def test_judge_detail_shows_citation_relationships(self):
         other_judgment = Judgment.objects.create(
             language=Language.objects.get(pk="en"),

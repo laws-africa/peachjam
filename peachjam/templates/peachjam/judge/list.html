@@ -102,6 +102,7 @@
                                 <a href="{{ judge.get_absolute_url }}"><strong>{{ judge.last_name }}</strong>
                                   {% if judge.first_name %}{{ judge.first_name }}{% endif %}
                                 </a>
+                                {% if judge.designation %}<div class="small">{{ judge.get_designation_display }}</div>{% endif %}
                                 {% if judge.court_names %}
                                   <div class="text-muted small">
                                     {{ judge.court_names|join:", " }}

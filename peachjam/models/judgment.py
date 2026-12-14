@@ -81,10 +81,21 @@ class Judge(models.Model):
 
 
 class JudgePerson(models.Model):
+    class Designation(models.TextChoices):
+        JUDGE = "judge", _("Judge")
+        REGIONAL_MAGISTRATE = "regional_magistrate", _("Regional Magistrate")
+        PRESIDING_MEMBER = "presiding_member", _("Presiding Member")
+
     model_label = _("Judge")
     model_label_plural = _("Judges")
     first_name = models.CharField(_("first name"), max_length=1024, blank=True)
     last_name = models.CharField(_("last name"), max_length=1024)
+    designation = models.CharField(
+        _("official designation"),
+        max_length=32,
+        blank=True,
+        choices=Designation.choices,
+    )
     slug = models.SlugField(
         _("slug"), max_length=255, null=False, blank=True, unique=True
     )
@@ -107,6 +118,14 @@ class JudgePerson(models.Model):
     @property
     def full_name(self):
         return " ".join(part for part in (self.first_name, self.last_name) if part)
+
+    @property
+    def public_description(self):
+        if self.description.lstrip().startswith(
+            "PROVISIONAL — printed-name identity created for LawLibrary judge review."
+        ):
+            return ""
+        return self.description
 
     @staticmethod
     def canonical_identity_enabled():

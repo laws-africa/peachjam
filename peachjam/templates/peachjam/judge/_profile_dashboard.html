@@ -8,7 +8,10 @@
         <strong>{{ judge_person.last_name }}</strong>
         {% if judge_person.first_name %}{{ judge_person.first_name }}{% endif %}
       </h1>
-      {% if judge_person.description %}<p class="text-muted">{{ judge_person.description }}</p>{% endif %}
+      {% if judge_person.designation %}<p>{{ judge_person.get_designation_display }}</p>{% endif %}
+      {% with description=judge_person.public_description %}
+        {% if description %}<p class="text-muted">{{ description }}</p>{% endif %}
+      {% endwith %}
       {% if judge_leading_court %}
         <p>
           {% trans "Most judgments from:" %} <strong>{{ judge_leading_court.judgment__court__name }}</strong>
@@ -93,9 +96,9 @@
     <div class="col-xl-6 d-flex">{% include "peachjam/judge/_case_topics_card.html" %}</div>
     <div class="col-xl-6 d-flex">{% include "peachjam/judge/_courts_card.html" %}</div>
   </div>
-  <div class="mb-5">
-    {% with citations=judge_citation_relationships %}
-      <section class="card shadow-sm" aria-labelledby="judge-citations-heading">
+  {% with citations=judge_citation_relationships %}
+    {% if citations.incoming_count %}
+      <section class="card shadow-sm mb-5" aria-labelledby="judge-citations-heading">
         <div class="card-body">
           <h2 class="h4" id="judge-citations-heading">{% trans "Citation relationships" %}</h2>
           <p class="text-muted">{% blocktrans %}Based on citation data available in {{ APP_NAME }}.{% endblocktrans %}</p>
@@ -110,13 +113,9 @@
               {% translate "Most cited judgments" as most_cited_judgments_label %}
               {% include "peachjam/_document_table.html" with documents=citations.most_cited_judgments doc_table_id="judge-most-cited-doc-table" doc_table_title_label=most_cited_judgments_label doc_table_show_counts=False doc_table_show_date=True doc_table_show_incoming_citation_count=True hide_pagination=True %}
             </div>
-          {% else %}
-            <p class="text-muted mb-0">
-              {% trans "No linked citation relationships are currently available for this judge's judgments." %}
-            </p>
           {% endif %}
         </div>
       </section>
-    {% endwith %}
-  </div>
+    {% endif %}
+  {% endwith %}
 </div>
