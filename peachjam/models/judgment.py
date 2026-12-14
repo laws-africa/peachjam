@@ -458,19 +458,6 @@ class CourtRegistry(models.Model):
         return super().save(*args, **kwargs)
 
 
-class PresidingOfficerRole(models.Model):
-    name = models.CharField(_("name"), max_length=255, unique=True)
-    active = models.BooleanField(_("active"), default=True)
-
-    class Meta:
-        ordering = ("name",)
-        verbose_name = _("presiding officer role")
-        verbose_name_plural = _("presiding officer roles")
-
-    def __str__(self):
-        return self.name
-
-
 class Bench(models.Model):
     # Bench is a real through model because it preserves judge order and stores
     # canonical judge identity links for each source-level judge entry.
@@ -498,13 +485,6 @@ class Bench(models.Model):
         related_name="bench_entries",
         verbose_name=_("matched alias"),
         help_text=_("Alias that matched the legacy judge name to the canonical judge."),
-    )
-    officer_role = models.ForeignKey(
-        PresidingOfficerRole,
-        on_delete=models.PROTECT,
-        null=True,
-        blank=True,
-        verbose_name=_("officer role"),
     )
     extracted_name = models.CharField(
         _("extracted name"),

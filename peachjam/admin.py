@@ -123,7 +123,6 @@ from peachjam.models import (
     PeachJamSettings,
     PracticeType,
     Predicate,
-    PresidingOfficerRole,
     ProvisionEnrichment,
     PublicationFile,
     Ratification,
@@ -1501,10 +1500,6 @@ class BenchInlineForm(forms.ModelForm):
         if "judge" in self.fields:
             self.fields["judge"].widget = forms.HiddenInput()
             self.fields["judge"].required = False
-        if role_field := self.fields.get("officer_role"):
-            role_field.queryset = role_field.queryset.filter(
-                Q(active=True) | Q(pk=self.instance.officer_role_id)
-            )
         self.allow_preview_value("matched_alias", self.alias_preview_value)
         self.allow_preview_value("judge_person", self.judge_preview_value)
 
@@ -1586,17 +1581,6 @@ class BenchInlineForm(forms.ModelForm):
         if matched_alias and not judge_person:
             cleaned_data["judge_person"] = matched_alias.judge_person
 
-        if cleaned_data.get("officer_role") and not (
-            cleaned_data.get("judge_person")
-            or cleaned_data.get("extracted_name", "").strip()
-            or cleaned_data.get("judge")
-            or self.instance.judge_id
-        ):
-            self.add_error(
-                "judge_person",
-                gettext_lazy("Select a presiding officer or enter a name."),
-            )
-
         return cleaned_data
 
     def save(self, commit=True):
@@ -1634,8 +1618,6 @@ class BenchInlineForm(forms.ModelForm):
             judge_name = (
                 matched_alias.name if matched_alias is not None else extracted_name
             )
-            if not judge_name and instance.judge_person_id:
-                judge_name = instance.judge_person.full_name
             if judge_name:
                 instance.judge, _ = Judge.objects.get_or_create(name=judge_name)
 
@@ -1672,7 +1654,6 @@ class BenchInline(admin.TabularInline):
     model = Bench
     extra = 3
     fields = (
-        "officer_role",
         "extracted_name",
         "matched_alias",
         "judge_person_suggestion",
@@ -2926,7 +2907,6 @@ class CanonicalJudgeIdentityAdminMixin:
 
 @admin.register(JudgePerson)
 class JudgePersonAdmin(CanonicalJudgeIdentityAdminMixin, admin.ModelAdmin):
-    exclude = ("description",)
     list_display = ("first_name", "last_name", "slug")
     search_fields = ("first_name", "last_name", "aliases__name")
     inlines = [JudgeAliasInline]
@@ -2944,13 +2924,6 @@ class JudgeAliasAdmin(CanonicalJudgeIdentityAdminMixin, admin.ModelAdmin):
         "judge_person__last_name",
     )
     autocomplete_fields = ("judge_person",)
-
-
-@admin.register(PresidingOfficerRole)
-class PresidingOfficerRoleAdmin(CanonicalJudgeIdentityAdminMixin, admin.ModelAdmin):
-    list_display = ("name", "active")
-    list_filter = ("active",)
-    search_fields = ("name",)
 
 
 @admin.register(JudgeTitle)
