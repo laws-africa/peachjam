@@ -34,6 +34,7 @@ from peachjam.models import (
     JudgeTitle,
     Judgment,
     JudgmentFlynote,
+    PresidingOfficerRole,
 )
 from peachjam.views.judges import judge_initials
 
@@ -293,7 +294,9 @@ class BenchInlineFormTests(TestCase):
         form = BenchInlineForm(
             data={
                 "judgment": self.judgment.pk,
-                "officer_role": Bench.OfficerRole.REGIONAL_MAGISTRATE,
+                "officer_role": PresidingOfficerRole.objects.get(
+                    name="Regional Magistrate"
+                ).pk,
                 "judge_person": self.judge_person.pk,
             },
             instance=Bench(judgment=self.judgment),
@@ -304,19 +307,41 @@ class BenchInlineFormTests(TestCase):
         bench.refresh_from_db()
         self.assertEqual(bench.judge_person, self.judge_person)
         self.assertEqual(bench.judge.name, self.judge_person.full_name)
-        self.assertEqual(bench.officer_role, Bench.OfficerRole.REGIONAL_MAGISTRATE)
+        self.assertEqual(bench.officer_role.name, "Regional Magistrate")
 
     def test_form_requires_an_officer_name_when_role_is_selected(self):
         form = BenchInlineForm(
             data={
                 "judgment": self.judgment.pk,
-                "officer_role": Bench.OfficerRole.REGIONAL_MAGISTRATE,
+                "officer_role": PresidingOfficerRole.objects.get(
+                    name="Regional Magistrate"
+                ).pk,
             },
             instance=Bench(judgment=self.judgment),
         )
 
         self.assertFalse(form.is_valid())
         self.assertIn("judge_person", form.errors)
+
+    def test_officer_role_choices_include_new_roles_and_preserve_retired_selection(
+        self,
+    ):
+        role = PresidingOfficerRole.objects.create(name="Tribunal chair")
+        bench = Bench(judgment=self.judgment)
+        self.assertIn(
+            role, BenchInlineForm(instance=bench).fields["officer_role"].queryset
+        )
+
+        role.active = False
+        role.save(update_fields=["active"])
+        self.assertNotIn(
+            role, BenchInlineForm(instance=bench).fields["officer_role"].queryset
+        )
+
+        bench.officer_role = role
+        self.assertIn(
+            role, BenchInlineForm(instance=bench).fields["officer_role"].queryset
+        )
 
     def test_extracted_name_is_readonly_when_prefilled(self):
         form = BenchInlineForm(
@@ -1624,7 +1649,7 @@ class CanonicalJudgeIdentityPublicPageTests(TestCase):
     @override_settings(PEACHJAM=CANONICAL_JUDGE_IDENTITY_SETTINGS)
     def test_public_profile_hides_descriptions_and_empty_citations(self):
         Bench.objects.filter(judge_person=self.judge_person).update(
-            officer_role=Bench.OfficerRole.PRESIDING_MEMBER
+            officer_role=PresidingOfficerRole.objects.get(name="Presiding Member")
         )
         self.judge_person.description = (
             "PROVISIONAL — printed-name identity created for LawLibrary judge review. "

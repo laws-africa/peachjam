@@ -123,6 +123,7 @@ from peachjam.models import (
     PeachJamSettings,
     PracticeType,
     Predicate,
+    PresidingOfficerRole,
     ProvisionEnrichment,
     PublicationFile,
     Ratification,
@@ -1500,6 +1501,10 @@ class BenchInlineForm(forms.ModelForm):
         if "judge" in self.fields:
             self.fields["judge"].widget = forms.HiddenInput()
             self.fields["judge"].required = False
+        if "officer_role" in self.fields:
+            self.fields["officer_role"].queryset = PresidingOfficerRole.objects.filter(
+                Q(active=True) | Q(pk=self.instance.officer_role_id)
+            )
         self.allow_preview_value("matched_alias", self.alias_preview_value)
         self.allow_preview_value("judge_person", self.judge_preview_value)
 
@@ -2939,6 +2944,13 @@ class JudgeAliasAdmin(CanonicalJudgeIdentityAdminMixin, admin.ModelAdmin):
         "judge_person__last_name",
     )
     autocomplete_fields = ("judge_person",)
+
+
+@admin.register(PresidingOfficerRole)
+class PresidingOfficerRoleAdmin(CanonicalJudgeIdentityAdminMixin, admin.ModelAdmin):
+    list_display = ("name", "active")
+    list_filter = ("active",)
+    search_fields = ("name",)
 
 
 @admin.register(JudgeTitle)
