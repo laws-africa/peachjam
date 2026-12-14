@@ -1501,8 +1501,8 @@ class BenchInlineForm(forms.ModelForm):
         if "judge" in self.fields:
             self.fields["judge"].widget = forms.HiddenInput()
             self.fields["judge"].required = False
-        if "officer_role" in self.fields:
-            self.fields["officer_role"].queryset = PresidingOfficerRole.objects.filter(
+        if role_field := self.fields.get("officer_role"):
+            role_field.queryset = role_field.queryset.filter(
                 Q(active=True) | Q(pk=self.instance.officer_role_id)
             )
         self.allow_preview_value("matched_alias", self.alias_preview_value)
