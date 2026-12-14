@@ -279,11 +279,7 @@ class JudgmentSummariser:
         return self.summary_prompt_str or self.summary_prompt.compile(**context)
 
     def get_model(self):
-        return (
-            self.llm_model
-            or self.summary_prompt.config.get("model")
-            or self.default_llm_model
-        )
+        return self.llm_model or self.default_llm_model
 
     def normalise_summary(self, summary):
         from peachjam.analysis.flynotes import FlynoteParser
