@@ -8,7 +8,7 @@ The core Django app lives in `peachjam/`, which includes templates, templatetags
 
 Supporting packages (`peachjam_api/`, `peachjam_search/`, `peachjam_subs/`) encapsulate API endpoints, search adapters, and subscription flows with their migrations, fixtures, and tests alongside code.
 
-Jurisdiction shells such as `zambialii/` and `malawilii/` contain per-site settings while sharing compiled assets in `peachjam/static/` and collected output in `staticfiles/`.
+Jurisdiction shells such as `malawilii/` and `seylii/` contain per-site settings while sharing compiled assets in `peachjam/static/` and collected output in `staticfiles/`.
 
 Custom admin styling sits in `jazzmin-theme/` (ignore this directory).
 

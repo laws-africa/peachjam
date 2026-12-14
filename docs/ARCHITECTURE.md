@@ -12,7 +12,7 @@ The system has four layers:
 
 1. **Shared platform**: `peachjam`
 2. **Supporting shared apps**: `peachjam_search`, `peachjam_api`, `peachjam_subs`, `peachjam_ml`
-3. **Site shells**: `liiweb`, `open_by_laws`, and jurisdiction-specific apps such as `zambialii`, `malawilii`, `seylii`
+3. **Site shells**: `liiweb`, `open_by_laws`, and jurisdiction-specific apps such as `malawilii`, `seylii`, `zimlii`
 4. **Frontend assets**: TypeScript/Vue/HTMX code under `peachjam/js`, bundled by webpack into `peachjam/static/js`
 
 ## Boot and request flow
@@ -227,7 +227,7 @@ Responsibilities:
 
 ### Jurisdiction shells
 
-Examples: `zambialii`, `malawilii`, `seylii`, `zimlii`.
+Examples: `malawilii`, `seylii`, `zimlii`, `lesotholii`.
 
 Typical responsibilities:
 
