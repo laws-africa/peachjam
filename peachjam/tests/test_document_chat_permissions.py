@@ -5,7 +5,8 @@ from urllib.parse import parse_qs, urlsplit
 
 from asgiref.sync import async_to_sync
 from django.contrib.auth.models import Permission, User
-from django.test import TestCase
+from django.template.loader import render_to_string
+from django.test import SimpleTestCase, TestCase
 from django.urls.base import reverse
 
 from peachjam.chat.tools import DOCUMENT_TEXT_CHAT_MAX_LENGTH
@@ -17,6 +18,33 @@ from peachjam_subs.models import (
     Subscription,
     subscription_settings,
 )
+
+
+class TestAskAiBanner(SimpleTestCase):
+    def render_banner(self, enabled, public):
+        return render_to_string(
+            "peachjam/document/_ask_ai_banner.html",
+            {
+                "PEACHJAM_JS_CONFIG": {
+                    "chat": {
+                        "enabled": enabled,
+                        "public": public,
+                        "assistantName": "AI",
+                    }
+                }
+            },
+        )
+
+    def test_non_public_chat_still_shows_ask_ai_banner(self):
+        html = self.render_banner(enabled=True, public=False)
+
+        self.assertIn("Ask AI", html)
+        self.assertIn('data-component="DocumentChatOpenButton"', html)
+        self.assertNotIn("d-none", html)
+        self.assertNotIn("DocumentChatBanner", html)
+
+    def test_disabled_chat_hides_ask_ai_banner(self):
+        self.assertEqual("", self.render_banner(enabled=False, public=False).strip())
 
 
 class TestStartDocumentChatPermissions(TestCase):

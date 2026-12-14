@@ -5,24 +5,6 @@ import peachjam from '../../peachjam';
 
 let chatPopup: any = null;
 
-/**
- * Temporary component that only shows the document chat banner if the user has the correct perms. Once chat is
- * available to all users, this component can be removed.
- */
-export class DocumentChatBanner {
-  root: HTMLElement;
-
-  constructor (root: HTMLElement) {
-    this.root = root;
-
-    peachjam.whenUserLoaded().then((user) => {
-      if (user.perms.includes('peachjam.add_documentchatthread')) {
-        this.root.classList.remove('d-none');
-      }
-    });
-  }
-}
-
 export class DocumentChatOpenButton {
   constructor (root: HTMLElement) {
     root.addEventListener('click', () => {
@@ -36,11 +18,7 @@ export class DocumentChatOpenButton {
 export class DocumentChatFloatingButton {
   constructor (documentId: string) {
     if (peachjam.config.chat.enabled) {
-      peachjam.whenUserLoaded().then((user) => {
-        if (peachjam.config.chat.public || user.perms.includes('peachjam.add_documentchatthread')) {
-          this.setup(documentId);
-        }
-      });
+      this.setup(documentId);
     }
   }
 

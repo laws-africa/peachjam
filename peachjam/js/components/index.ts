@@ -20,7 +20,7 @@ import UserAuth from './user-auth';
 import ShareMenuItem from './share-menu-item';
 import SearchInput from './search-input';
 import { SavedDocumentModal } from './saved-documents';
-import { DocumentChatBanner, DocumentChatOpenButton } from './chat';
+import { DocumentChatOpenButton } from './chat';
 
 import { OfflineDetails, OfflineTaxonomyStatus } from './Offline';
 import DocumentProblemModal from './DocumentProblemModal.vue';
@@ -32,7 +32,6 @@ import AnonApp from './Anon/AnonApp.vue';
 const components: Record<string, any> = {
   // Data components
   CopyToClipboard,
-  DocumentChatBanner,
   DocumentChatOpenButton,
   DocumentContent,
   DocumentDetail,

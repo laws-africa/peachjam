@@ -1,8 +1,7 @@
 {% load i18n %}
 {% if PEACHJAM_JS_CONFIG.chat.enabled %}
-  <div class="col-12 col-sm-6 col-lg-4 {% if not PEACHJAM_JS_CONFIG.chat.public %}d-none{% endif %}">
-    <div class="d-inline-flex bg-brand-pale mt-3 rounded p-2"
-         {% if not PEACHJAM_JS_CONFIG.chat.public %}data-component="DocumentChatBanner"{% endif %}>
+  <div class="col-12 col-sm-6 col-lg-4">
+    <div class="d-inline-flex bg-brand-pale mt-3 rounded p-2">
       <div class="p-2 h3 m-0">
         <i class="bi-pj pj-ai"></i>
       </div>
