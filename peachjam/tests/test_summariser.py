@@ -5,8 +5,8 @@ from unittest.mock import MagicMock, patch
 
 from countries_plus.models import Country
 from django.conf import settings
+from django.test import SimpleTestCase, override_settings
 from django.test import TransactionTestCase as TestCase
-from django.test import override_settings
 from languages_plus.models import Language
 
 from peachjam.analysis.summariser import JudgmentSummariser, JudgmentSummary
@@ -48,6 +48,21 @@ Land law
 Evidence
 Criminal procedure
 """
+
+
+class JudgmentSummariserTest(SimpleTestCase):
+    @patch.object(JudgmentSummariser, "enabled", return_value=True)
+    @patch("peachjam.analysis.summariser.langfuse.get_prompt")
+    def test_agent_uses_shared_model_when_langfuse_config_sets_model(
+        self, get_prompt, _enabled
+    ):
+        get_prompt.return_value.config = {"model": "gpt-5-mini"}
+        get_prompt.return_value.compile.return_value = "Summarise this judgment."
+
+        summariser = JudgmentSummariser()
+        summariser.create_agent("South Africa")
+
+        self.assertEqual(summariser.agent.model, settings.OPENAI_MODEL)
 
 
 @unittest.skipIf(not os.environ.get("OPENAI_API_KEY"), "OPENAI_API_KEY not set")
