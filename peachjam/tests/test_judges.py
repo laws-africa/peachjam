@@ -280,12 +280,12 @@ class BenchInlineFormTests(TestCase):
             name="Abban, J.A.",
         )
 
-    def test_form_uses_greg_labels_for_bench_fields(self):
+    def test_form_labels_presiding_officer_fields(self):
         form = BenchInlineForm(instance=Bench(judgment=self.judgment))
 
         self.assertEqual("Extracted name", form.fields["extracted_name"].label)
-        self.assertEqual("Judge title", form.fields["matched_alias"].label)
-        self.assertEqual("Judge", form.fields["judge_person"].label)
+        self.assertEqual("Title on judgment", form.fields["matched_alias"].label)
+        self.assertEqual("Presiding officer", form.fields["judge_person"].label)
 
     def test_extracted_name_is_readonly_when_prefilled(self):
         form = BenchInlineForm(
@@ -760,7 +760,7 @@ class CanonicalJudgeIdentityPublicPageTests(TestCase):
         response = self.client.get(reverse("judges"))
 
         self.assertEqual(200, response.status_code)
-        self.assertContains(response, "Judges")
+        self.assertContains(response, "Presiding officers")
         self.assertContains(
             response,
             self.judge_name_markup(self.judge_person),
@@ -1589,6 +1589,17 @@ class CanonicalJudgeIdentityPublicPageTests(TestCase):
         self.assertContains(response, 'id="judge-topics-heading"', count=1)
         self.assertContains(response, 'id="judge-titles-heading"', count=1)
         self.assertContains(response, 'id="judge-courts-heading"', count=1)
+
+    @override_settings(PEACHJAM=CANONICAL_JUDGE_IDENTITY_SETTINGS)
+    def test_public_profile_shows_description_and_hides_empty_citations(self):
+        self.judge_person.description = "A public biography."
+        self.judge_person.save(update_fields=["description"])
+
+        response = self.client.get(self.judge_person.get_absolute_url())
+
+        self.assertContains(response, "A public biography.")
+        self.assertContains(response, "Most recent title")
+        self.assertNotContains(response, 'id="judge-citations-heading"')
 
     @override_settings(PEACHJAM=CANONICAL_JUDGE_IDENTITY_SETTINGS)
     def test_judge_detail_shows_citation_relationships(self):

@@ -1573,7 +1573,9 @@ class BenchInlineForm(forms.ModelForm):
         ):
             self.add_error(
                 "judge_person",
-                gettext_lazy("Selected canonical judge does not own the chosen alias."),
+                gettext_lazy(
+                    "The selected presiding officer does not own the chosen alias."
+                ),
             )
 
         if matched_alias and not judge_person:
@@ -1630,18 +1632,18 @@ class BenchInlineForm(forms.ModelForm):
         fields = "__all__"
         labels = {
             "extracted_name": gettext_lazy("Extracted name"),
-            "matched_alias": gettext_lazy("Judge title"),
-            "judge_person": gettext_lazy("Judge"),
+            "matched_alias": gettext_lazy("Title on judgment"),
+            "judge_person": gettext_lazy("Presiding officer"),
         }
         help_texts = {
             "extracted_name": gettext_lazy(
-                "Exact judge name as it appeared in the uploaded judgment."
+                "Exact name as it appeared in the uploaded judgment."
             ),
             "matched_alias": gettext_lazy(
-                "Judge alias or display title to use for this judgment."
+                "Name and title as recorded in this judgment."
             ),
             "judge_person": gettext_lazy(
-                "Canonical judge identity used for aggregation and future judge pages."
+                "Select the person this judgment should appear under."
             ),
         }
 
@@ -1657,8 +1659,8 @@ class BenchInline(admin.TabularInline):
         "judge_person_suggestion",
         "judge_person",
     )
-    verbose_name = gettext_lazy("judge")
-    verbose_name_plural = gettext_lazy("judges")
+    verbose_name = gettext_lazy("presiding officer")
+    verbose_name_plural = gettext_lazy("presiding officers")
 
     def get_formset(self, request, obj=None, **kwargs):
         return super().get_formset(

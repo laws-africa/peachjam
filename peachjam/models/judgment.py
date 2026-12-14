@@ -81,8 +81,8 @@ class Judge(models.Model):
 
 
 class JudgePerson(models.Model):
-    model_label = _("Judge")
-    model_label_plural = _("Judges")
+    model_label = _("Presiding officer")
+    model_label_plural = _("Presiding officers")
     first_name = models.CharField(_("first name"), max_length=1024, blank=True)
     last_name = models.CharField(_("last name"), max_length=1024)
     slug = models.SlugField(
@@ -98,8 +98,8 @@ class JudgePerson(models.Model):
                 name="unique_judge_person_name",
             )
         ]
-        verbose_name = _("judge")
-        verbose_name_plural = _("judges")
+        verbose_name = _("presiding officer")
+        verbose_name_plural = _("presiding officers")
 
     def __str__(self):
         return self.full_name
