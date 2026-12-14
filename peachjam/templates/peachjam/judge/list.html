@@ -27,6 +27,7 @@
             id="judge-list-search-form"
             role="search"
             aria-label="{% trans 'Search judges' %}"
+            hx-indicator="#judge-list-progress"
             class="mb-3">
         <div class="row g-2 align-items-end">
           <div class="col-md">
@@ -67,6 +68,12 @@
           </div>
         </div>
       </form>
+      <div id="judge-list-progress"
+           class="htmx-progress progress mb-3"
+           role="status"
+           aria-label="{% trans 'Updating judges' %}">
+        <div class="progress-bar progress-bar-striped progress-bar-animated w-100"></div>
+      </div>
       <div id="judge-list-updates">
         <div class="row g-4 align-items-start">
           {% include "peachjam/judge/_filters.html" with judge_filter_form_id="judge-list-search-form" %}
