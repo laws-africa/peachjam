@@ -191,6 +191,12 @@ class SentrySamplingTests(TestCase):
 
         self.assertEqual(sentry_profiles_sampler({}), 0.0)
 
+    def test_traces_sampler_drops_health_checks(self):
+        context = {"wsgi_environ": {"PATH_INFO": "/_health"}}
+
+        with patch.dict(os.environ, {"SENTRY_SAMPLE_RATE": "0.25"}, clear=False):
+            self.assertEqual(sentry_traces_sampler(context), 0.0)
+
     @override_settings(PEACHJAM={**settings.PEACHJAM, "SENTRY_DSN_KEY": "test-dsn"})
     def test_staff_loaded_menu_includes_sampling_items_when_sentry_enabled(self):
         self.client.force_login(self.staff)

@@ -34,6 +34,7 @@ SENTRY_SAMPLING_MAX_AGE = 5 * 60
 SENTRY_SAMPLING_TRACE = "trace"
 SENTRY_SAMPLING_PROFILE = "profile"
 SENTRY_SAMPLING_MODES = {SENTRY_SAMPLING_TRACE, SENTRY_SAMPLING_PROFILE}
+HEALTH_CHECK_PATH = "/_health"
 
 PEACHJAM_DEPENDENCY_RE = re.compile(
     r"peachjam(?:\[[^]]+\])?\s*@\s*"
@@ -164,6 +165,10 @@ def sentry_traces_sampler(sampling_context):
     if mode in SENTRY_SAMPLING_MODES:
         return 1.0
 
+    if _is_health_check(sampling_context):
+        # uptime monitors hit this many times a minute, per site
+        return 0.0
+
     return _env_sample_rate("SENTRY_SAMPLE_RATE", 0.1)
 
 
@@ -202,6 +207,11 @@ def _get_sentry_sampling_mode_from_sampling_context(sampling_context):
         return None
 
     return get_sentry_sampling_mode_from_wsgi_environ(environ)
+
+
+def _is_health_check(sampling_context):
+    environ = sampling_context.get("wsgi_environ") or {}
+    return environ.get("PATH_INFO") == HEALTH_CHECK_PATH
 
 
 def _env_sample_rate(name, default):

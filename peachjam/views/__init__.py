@@ -20,6 +20,7 @@ from .external_document import *
 from .flynotes import *
 from .gazette import *
 from .generic_document import *
+from .health import *
 from .home import *
 from .journals import *
 from .judges import *

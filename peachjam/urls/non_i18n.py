@@ -5,7 +5,7 @@ from django.urls import include, path
 
 from peachjam.models import Article, EntityProfile, UserProfile
 from peachjam.sitemaps import sitemaps
-from peachjam.views import RobotsView
+from peachjam.views import HealthView, RobotsView
 from peachjam.views.generic_views import CSRFTokenView
 from peachjam.views.media import PublicImageView
 
@@ -55,6 +55,8 @@ urlpatterns = [
     path("api/", include("peachjam_api.urls")),
     path("i18n/", include("peachjam.urls.lang")),
     path("_token", CSRFTokenView.as_view(), name="csrf_token"),
+    # uptime probe for external monitors: uncached and outside the language prefix
+    path("_health", HealthView.as_view(), name="health"),
     path(
         "robots.txt",
         RobotsView.as_view(

@@ -102,3 +102,13 @@ class BasicAuthMiddlewareTests(SimpleTestCase):
         response = self.get_response("/admin/login/")
 
         self.assertEqual(response.status_code, 200)
+
+    @override_settings(
+        BASIC_AUTH_USERNAME="user",
+        BASIC_AUTH_PASSWORD="secret",
+        BASIC_AUTH_EXCLUDED_PATH_PREFIXES=["/_health"],
+    )
+    def test_allows_health_check_without_credentials(self):
+        response = self.get_response("/_health")
+
+        self.assertEqual(response.status_code, 200)

@@ -472,6 +472,20 @@ Cloudflare doesn't obey Vary headers.
 - Browser TTL: Respect origin TTL
 - Save
 
+## Health endpoint
+
+Point uptime monitors at `/_health` on the bare domain. It has no language prefix, runs one `SELECT 1`, and returns
+`200 {"status": "ok"}`, or `503 {"status": "error"}` when the database can't be reached.
+
+The response is sent with `Cache-Control: no-store, private`, so the cache rule above makes Cloudflare pass every
+request through to the site. To confirm for a zone, request it twice and check that `cf-cache-status` is `DYNAMIC`
+or `BYPASS`, never `HIT`:
+
+    curl -sI https://example.org/_health | grep -i -E "^(HTTP|cf-cache-status|cache-control)"
+
+If a zone has a cache rule that overrides origin headers, add a rule above it to bypass cache when the URI path
+equals `/_health`.
+
 ## Preventing crawlers
 
 Configure Cloudflare to ask visitors to prove they are humans for certain content based on URL patters. Commonly
