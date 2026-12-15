@@ -1,11 +1,29 @@
 {% load i18n %}
-{% if show_review_notice %}
-  <div hx-swap-oob="beforeend:#extra-notices">
-    <div class="alert alert-warning">
-      <i class="bi bi-exclamation-triangle-fill"></i>
-      {% trans 'This judgment was reviewed by another court. See the Case history tab for details.' %}
+{% if show_case_history %}
+  {% if show_review_notice %}
+    <div hx-swap-oob="beforeend:#extra-notices">
+      <div class="alert alert-warning">
+        <div class="d-flex gap-2">
+          <i class="bi bi-pj pj-case-history flex-shrink-0"></i>
+          <div>
+            {% if subscription_required %}
+              {% trans 'This judgment has case history. See the Case history tab for details.' %}
+            {% else %}
+              <ul class="list-unstyled mb-1">
+                {% for entry in case_history_notice_entries %}
+                  <li{% if not forloop.last %} class="mb-1"{% endif %}>
+                    <span class="badge rounded-pill bg-primary-subtle text-primary me-1">{{ entry.label }}</span>
+                    <a class="alert-link" href="{{ entry.document.get_absolute_url }}">{{ entry.document.title }}</a>
+                  </li>
+                {% endfor %}
+              </ul>
+              <span class="small">{% trans 'See the Case history tab for the full timeline.' %}</span>
+            {% endif %}
+          </div>
+        </div>
+      </div>
     </div>
-  </div>
+  {% endif %}
   <ul hx-swap-oob="beforeend:#document-tab-list">
     <li class="nav-item" role="presentation">
       <button class="nav-link"
