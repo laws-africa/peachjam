@@ -6,7 +6,7 @@ from background_task import background
 from background_task.signals import task_error
 from background_task.tasks import DBTaskRunner, Task, TaskSchedule, logger, tasks
 from django.conf import settings
-from django.db import transaction
+from django.db import IntegrityError, connection, transaction
 from django.db.utils import OperationalError
 from django.dispatch import receiver
 from sentry_sdk.tracing import TransactionSource
@@ -385,10 +385,9 @@ def update_users_new_citation(citation_id):
     remove_existing_tasks=True,
     schedule={"priority": -1, "run_at": 30},
 )
-@transaction.atomic
 def update_flynote_taxonomy(judgment_id):
     from peachjam.analysis.flynotes import FlynoteUpdater
-    from peachjam.models import Judgment
+    from peachjam.models import Flynote, Judgment, JudgmentFlynote
 
     judgment = Judgment.objects.filter(pk=judgment_id).first()
     if not judgment:
@@ -397,11 +396,40 @@ def update_flynote_taxonomy(judgment_id):
 
     with log_context(frbr_uri=judgment.expression_frbr_uri):
         log.info(f"Updating flynotes for judgment {judgment_id}")
-        affected_root_ids = FlynoteUpdater().update_for_judgment(judgment)
-        for root_id in affected_root_ids:
-            refresh_flynote_document_count(
-                root_id,
-            )
+        updater = FlynoteUpdater(update_counts=False)
+        try:
+            with transaction.atomic():
+                for root_id in updater.update_for_judgment(judgment):
+                    refresh_flynote_document_count(root_id)
+                # The queued root refresh can repair counts if the quick refresh fails.
+                transaction.on_commit(
+                    lambda: updater.quick_refresh_counts(
+                        Flynote.objects.filter(judgments__document_id=judgment_id)
+                    ),
+                    robust=True,
+                )
+        except IntegrityError as exc:
+            # PostgreSQL can reject the links at commit if deletion won the race.
+            diagnostics = getattr(exc.__cause__, "diag", None)
+            if (
+                diagnostics is None
+                or diagnostics.sqlstate != "23503"
+                or diagnostics.table_name != JudgmentFlynote._meta.db_table
+                or Judgment.objects.filter(pk=judgment_id).exists()
+            ):
+                raise
+
+            with connection.cursor() as cursor:
+                constraints = connection.introspection.get_constraints(
+                    cursor, JudgmentFlynote._meta.db_table
+                )
+            constraint = constraints.get(diagnostics.constraint_name, {})
+            if constraint.get("foreign_key") != (
+                Judgment._meta.db_table,
+                Judgment._meta.pk.column,
+            ):
+                raise
+            log.info("Judgment %s was deleted while updating flynotes.", judgment_id)
 
 
 @background(

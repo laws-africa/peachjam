@@ -1,4 +1,5 @@
 import datetime
+from concurrent.futures import ThreadPoolExecutor
 from io import StringIO
 from unittest.mock import patch
 
@@ -10,9 +11,9 @@ from django.contrib.auth.models import Permission
 from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import ValidationError
 from django.core.management import call_command
-from django.db import connection
+from django.db import IntegrityError, connection, connections
 from django.template.loader import render_to_string
-from django.test import RequestFactory, TestCase, override_settings
+from django.test import RequestFactory, TestCase, TransactionTestCase, override_settings
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from languages_plus.models import Language
@@ -25,6 +26,7 @@ from peachjam.models.flynote import Flynote, FlynoteDocumentCount, JudgmentFlyno
 from peachjam.tasks import (
     FLYNOTE_REFRESH_DELAY,
     refresh_flynote_document_count,
+    update_flynote_taxonomy,
 )
 from peachjam.templatetags.peachjam import highlight_matches
 from peachjam.views.judgment import FlynoteViewMixin
@@ -1510,6 +1512,104 @@ class UpdateFlynoteForJudgmentTest(TestCase):
             )
         )
         self.assertEqual(affected_roots, {"Administrative law", "Criminal law"})
+
+
+class UpdateFlynoteTaxonomyTaskTest(TransactionTestCase):
+    fixtures = ["tests/countries", "tests/courts", "tests/languages"]
+
+    def setUp(self):
+        self.judgment = Judgment.objects.create(
+            case_name="Flynote update task test",
+            jurisdiction=Country.objects.first(),
+            court=Court.objects.first(),
+            date=datetime.date(2025, 1, 1),
+            language=Language.objects.first(),
+            flynote_raw="Criminal law — admissibility",
+        )
+
+    def test_deletion_between_link_insert_and_commit_finishes_stale_job(self):
+        judgment_id = self.judgment.pk
+
+        def delete_judgment():
+            try:
+                Judgment.objects.get(pk=judgment_id).delete()
+            finally:
+                connections.close_all()
+
+        with ThreadPoolExecutor(max_workers=1) as executor:
+
+            def delete_after_link_insert(execute, sql, params, many, context):
+                result = execute(sql, params, many, context)
+                if sql.startswith('INSERT INTO "peachjam_judgmentflynote"'):
+                    executor.submit(delete_judgment).result(timeout=10)
+                return result
+
+            with connection.execute_wrapper(delete_after_link_insert):
+                update_flynote_taxonomy.now(judgment_id)
+
+        self.assertFalse(Judgment.objects.filter(pk=judgment_id).exists())
+        self.assertFalse(
+            JudgmentFlynote.objects.filter(document_id=judgment_id).exists()
+        )
+        self.assertFalse(Flynote.objects.exists())
+        self.assertFalse(
+            Task.objects.filter(task_name=refresh_flynote_document_count.name).exists()
+        )
+
+    def test_commits_links_before_quick_count_refresh(self):
+        judgment_id = self.judgment.pk
+        refresh_state = []
+
+        def delete_before_count_refresh(flynotes):
+            refresh_state.append(
+                (
+                    connection.in_atomic_block,
+                    list(flynotes.values_list("name", flat=True)),
+                )
+            )
+            self.judgment.delete()
+
+        with patch.object(
+            FlynoteUpdater,
+            "quick_refresh_counts",
+            side_effect=delete_before_count_refresh,
+        ) as quick_refresh:
+            update_flynote_taxonomy.now(judgment_id)
+
+        quick_refresh.assert_called_once()
+        self.assertEqual(refresh_state, [(False, ["admissibility"])])
+        self.assertFalse(Judgment.objects.filter(pk=judgment_id).exists())
+        self.assertFalse(
+            JudgmentFlynote.objects.filter(document_id=judgment_id).exists()
+        )
+        self.assertTrue(
+            Task.objects.filter(task_name=refresh_flynote_document_count.name).exists()
+        )
+
+    def test_propagates_other_integrity_errors(self):
+        with (
+            patch.object(
+                FlynoteUpdater, "update_for_judgment", side_effect=IntegrityError
+            ),
+            self.assertRaises(IntegrityError),
+        ):
+            update_flynote_taxonomy.now(self.judgment.pk)
+
+    def test_quick_refresh_failure_keeps_links_and_scheduled_refresh(self):
+        with (
+            patch.object(
+                FlynoteUpdater,
+                "quick_refresh_counts",
+                side_effect=RuntimeError("Quick refresh failed"),
+            ),
+            self.assertLogs("django.db.backends.base", level="ERROR"),
+        ):
+            update_flynote_taxonomy.now(self.judgment.pk)
+
+        self.assertTrue(JudgmentFlynote.objects.filter(document=self.judgment).exists())
+        self.assertTrue(
+            Task.objects.filter(task_name=refresh_flynote_document_count.name).exists()
+        )
 
 
 class RefreshFlynoteDocumentCountTaskTest(TestCase):
