@@ -43,7 +43,7 @@ dependencies = [
     "beautifulsoup4>=4.10.0",
     "boto3>=1.21.38",
     "cobalt>=6.0.0",
-    "css_inline>=0.17.0",
+    "css_inline==0.29.1",  # 1.0 removed keep_at_rules, which email rendering still uses.
     "cssutils >= 2",
     "customerio >= 2.1",
     "customerio-cdp-analytics>=0.0.2",
