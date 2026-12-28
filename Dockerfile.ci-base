@@ -30,8 +30,8 @@ RUN python -m pip install --upgrade pip "setuptools<82" wheel
 
 WORKDIR /app
 
-# install sass for compiling assets during tests
-RUN npm i -g sass
+# Bootstrap's SCSS expects Sass 1 behavior for abs() on percentages.
+RUN npm i -g sass@1.53.0
 
 # Keep runtime Node dependencies available to test commands without copying the
 # application source into the base image.
